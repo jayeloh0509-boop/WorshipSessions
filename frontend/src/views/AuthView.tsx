@@ -6,7 +6,7 @@ import type { AuthConfig, AuthResponse } from '../types';
 
 interface AuthViewProps {
   navigate: (view: string) => void;
-  successView?: 'browse' | 'my-songs';
+  successView?: 'browse' | 'my-songs' | 'song-requests';
 }
 
 export function AuthView({ navigate, successView = 'browse' }: AuthViewProps) {

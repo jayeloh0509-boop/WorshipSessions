@@ -237,6 +237,15 @@ export function Nav({ view, navigate }: NavProps) {
                     My Songs
                   </button>
                 )}
+                {user && (
+                  <button
+                    className={`nav-drawer-item${view === 'song-requests' ? ' active' : ''}`}
+                    aria-current={view === 'song-requests' ? 'page' : undefined}
+                    onClick={() => go('song-requests')}
+                  >
+                    {isAdmin ? 'Song request queue' : 'My song requests'}
+                  </button>
+                )}
               </section>
 
               <section className="nav-drawer-section" aria-labelledby="nav-tools-label">

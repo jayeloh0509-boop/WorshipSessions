@@ -45,7 +45,7 @@ test('PUT /songs/:id rejects updates from a user who does not own the song', asy
   const createRes = await request(app)
     .post('/api/songs')
     .set('Authorization', `Bearer ${owner.token}`)
-    .send({ content: '{title: Original Song}\n[C]Hello [G]world', visibility: 'public' });
+    .send({ content: '{title: Original Song}\n[C]Hello [G]world', visibility: 'private' });
   assert.equal(createRes.status, 200, JSON.stringify(createRes.body));
   const songId = createRes.body.id;
 
@@ -74,7 +74,7 @@ test('PUT /songs/:id still lets the real owner update their own song', async () 
   const createRes = await request(app)
     .post('/api/songs')
     .set('Authorization', `Bearer ${owner.token}`)
-    .send({ content: '{title: Owned Song}\n[C]Hello [G]world', visibility: 'public' });
+    .send({ content: '{title: Owned Song}\n[C]Hello [G]world', visibility: 'private' });
   const songId = createRes.body.id;
 
   const updateRes = await request(app)
@@ -94,7 +94,7 @@ test('PUT /songs/:id still lets an admin update a song they do not own', async (
   const createRes = await request(app)
     .post('/api/songs')
     .set('Authorization', `Bearer ${owner.token}`)
-    .send({ content: '{title: Admin Target}\n[C]Hello [G]world', visibility: 'public' });
+    .send({ content: '{title: Admin Target}\n[C]Hello [G]world', visibility: 'private' });
   const songId = createRes.body.id;
 
   const adminUpdateRes = await request(app)

@@ -29,9 +29,12 @@ For a standalone preview, copy the existing static locales into that isolated di
 
 ```sh
 WS_QA_PUBLIC_DIR='C:/Users/jayel/AppData/Local/hermes/cache/scratch/your-new-build-directory' node test/buildVisibility.e2e.js
+WS_QA_PUBLIC_DIR='C:/Users/jayel/AppData/Local/hermes/cache/scratch/your-new-build-directory' node test/songRequests.e2e.js
 ```
 
 The browser check creates its own database, authenticated fixture account and ephemeral localhost server. It does not use the owner's login, production database or public URL. Negative mismatch UI verification uses an explicit intercepted metadata response, not a real deployment failure. Browser emulation is not a physical-device certificate.
+
+The song-request check signs in with synthetic member and owner accounts. It exercises request privacy, the existing text chart importer, and linking a public chart before fulfillment. The default Playwright Chromium installation is used unless `WS_QA_CHROMIUM` names a local Chromium executable.
 
 ## Build identity and status
 

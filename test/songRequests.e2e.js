@@ -1,0 +1,163 @@
+/* global document, innerWidth */
+// Run against a fresh local production build as documented in docs/operations.md.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomBytes } = require('node:crypto');
+const { chromium } = require('playwright');
+const { startServer, selectSmokePublicDir } = require('./helpers/startServer');
+
+async function main() {
+  const scratch = process.env.TMPDIR;
+  if (!scratch || !process.env.WS_QA_PUBLIC_DIR) {
+    throw new Error(
+      'Set TMPDIR and WS_QA_PUBLIC_DIR to an isolated scratch directory and a fresh build, respectively.',
+    );
+  }
+  const { publicDir } = selectSmokePublicDir(process.env.WS_QA_PUBLIC_DIR);
+  const fixture = fs.mkdtempSync(path.join(scratch, 'ws-song-request-'));
+  let server;
+  let browser;
+  try {
+    server = await startServer({
+      database: path.join(fixture, 'fixture.sqlite'),
+      env: { WORSHIPSESSIONS_PUBLIC_DIR: publicDir },
+    });
+    const identity = await (await fetch(`${server.base}/api/build`)).json();
+    assert.equal(identity.backendMatchesBuild, true, 'Build must match current server code');
+    const password = randomBytes(16).toString('hex');
+    for (const [username, role] of [
+      ['fixture-owner', 'owner'],
+      ['fixture-member', 'user'],
+      ['fixture-other', 'user'],
+    ]) {
+      const response = await fetch(`${server.base}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      assert.equal(response.status, 200, `Registration for synthetic ${role}`);
+      const account = await response.json();
+      assert.equal(account.role, role);
+      if (role === 'owner') {
+        const config = await fetch(`${server.base}/api/admin/config`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${account.token}` },
+          body: JSON.stringify({ allowRegistration: true }),
+        });
+        assert.equal(config.status, 200);
+      }
+    }
+    const executablePath = process.env.WS_QA_CHROMIUM;
+    browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+    const open = async (username, width, hash = '') => {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      page.setDefaultTimeout(10000);
+      await page.goto(`${server.base}/${hash}`);
+      await page.locator('#auth-user').fill(username);
+      await page.locator('#auth-password').fill(password);
+      await page.locator('#auth-submit').click();
+      await page.locator('#auth-submit').waitFor({ state: 'hidden' });
+      return page;
+    };
+    // The drawer is persistent on desktop widths and collapsed behind a trigger on phones.
+    const navTo = async (page, label) => {
+      const trigger = page.locator('[aria-label="Open navigation menu"]');
+      if (await trigger.isVisible()) await trigger.click();
+      await page.getByRole('button', { name: label, exact: true }).click();
+    };
+    const member = await open('fixture-member', 320);
+    await member.getByRole('button', { name: 'Request a song', exact: true }).click();
+    await member.getByRole('heading', { name: 'Request a song' }).waitFor();
+    assert.equal(await member.getByRole('button', { name: 'Send request' }).isDisabled(), true);
+    assert.equal(await member.getByRole('button', { name: 'New Song' }).count(), 0);
+    async function submit(title, notes = '') {
+      await member.getByLabel('Song title').fill(title);
+      if (notes) {
+        await member.getByLabel('Artist or version (optional)').fill('Acoustic release');
+        await member.getByLabel('Notes (optional)').fill(notes);
+      }
+      await member.getByRole('button', { name: 'Send request' }).click();
+      await member.getByRole('article', { name: title }).getByText('Pending', { exact: true }).waitFor();
+    }
+    await submit('Morning Test Song', 'Please use the acoustic arrangement.');
+    await submit('Decline Test Song');
+    assert.ok(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    // Signed-out deep link survives the real sign-in form without exposing someone else's requests.
+    const other = await open('fixture-other', 390, '#song-requests');
+    await other.getByRole('heading', { name: 'My song requests' }).waitFor();
+    await other.getByText('You haven’t requested any songs yet.').waitFor();
+    assert.equal(await other.getByRole('article').count(), 0);
+
+    const owner = await open('fixture-owner', 1440);
+    await navTo(owner, 'Admin');
+    await owner.locator('main').getByRole('button', { name: 'Song request queue' }).click();
+    await owner.getByRole('heading', { name: 'Song request queue' }).waitFor();
+    const requested = owner.getByRole('article', { name: 'Morning Test Song' });
+    await requested.getByText('Requested by fixture-member').waitFor();
+    await requested.getByText('Acoustic release').waitFor();
+    await requested.getByText('Please use the acoustic arrangement.').waitFor();
+    await requested.getByRole('button', { name: 'Link a public chart' }).click();
+    await requested.getByRole('button', { name: 'Search charts' }).click();
+    await requested.getByText('No public charts found.', { exact: false }).waitFor();
+    assert.equal(await requested.getByRole('button', { name: 'Mark fulfilled' }).count(), 0);
+
+    // Owner's existing import path still creates charts on explicit save only.
+    await owner.locator('main').getByRole('button', { name: 'New Song', exact: true }).click();
+    await owner.getByRole('button', { name: /Import from image, PDF or text/ }).click();
+    await owner.locator('#ocr-file-input').setInputFiles({
+      name: 'Morning Test Song.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(
+        '{title: Morning Test Song}\n{artist: Acoustic release}\n{key: C}\n\nVerse\n[C]A synthetic test [G]chart',
+      ),
+    });
+    await owner.getByRole('button', { name: 'Import into editor' }).waitFor();
+    const acknowledgment = owner.getByLabel('I understand this import may need correction');
+    if (await acknowledgment.isVisible()) await acknowledgment.check();
+    await owner.getByRole('button', { name: 'Import into editor' }).click();
+    await owner.getByRole('button', { name: 'Save', exact: true }).click();
+    await owner.waitForURL(/#song\/\d+$/);
+    await owner.getByRole('heading', { name: 'Morning Test Song', exact: true }).waitFor();
+
+    await owner.goto(`${server.base}/#song-requests`);
+    await requested.getByRole('button', { name: 'Link a public chart' }).click();
+    await requested.getByRole('button', { name: 'Search charts' }).click();
+    const option = requested.getByRole('option', { name: /Morning Test Song/ });
+    await option.waitFor({ state: 'attached' });
+    await requested.getByLabel('Public chart', { exact: true }).selectOption(await option.getAttribute('value'));
+    await requested.getByRole('button', { name: 'Mark fulfilled' }).click();
+    await requested.getByText('Fulfilled', { exact: true }).waitFor();
+    const declined = owner.getByRole('article', { name: 'Decline Test Song' });
+    owner.once('dialog', (dialog) => dialog.accept());
+    await declined.getByRole('button', { name: 'Decline', exact: true }).click();
+    await declined.getByText('Declined', { exact: true }).waitFor();
+    assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await member.reload();
+    const fulfilled = member.getByRole('article', { name: 'Morning Test Song' });
+    await fulfilled.getByText('Fulfilled', { exact: true }).waitFor();
+    await member.getByRole('article', { name: 'Decline Test Song' }).getByText('Declined', { exact: true }).waitFor();
+    await fulfilled.getByRole('link', { name: 'Open chart: Morning Test Song' }).click();
+    await member.getByRole('heading', { name: 'Morning Test Song', exact: true }).waitFor();
+    console.log(
+      'PASS: real sign-in, member request and isolation, owner text import and save, fulfill/decline, reload and chart link (320/390/1440px).',
+    );
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      try {
+        await server?.close();
+      } finally {
+        fs.rmSync(fixture, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

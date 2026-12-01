@@ -98,7 +98,7 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     res.json(Song.listPublic({ q, language, userId, page: pageNum, limit: limitNum }));
   });
 
-  router.get('/songs/public-catalog/search', requireAuth, async (req, res, next) => {
+  router.get('/songs/public-catalog/search', requireAuth, requireAdmin, async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim();
       if (q.length < 2) return res.status(400).json({ error: 'Search must contain at least 2 characters' });
@@ -108,7 +108,7 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     }
   });
 
-  router.get('/songs/public-catalog/popular', requireAuth, async (_req, res, next) => {
+  router.get('/songs/public-catalog/popular', requireAuth, requireAdmin, async (_req, res, next) => {
     try {
       res.json({ songs: await getPopularSongs() });
     } catch (error) {
@@ -128,6 +128,7 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
   router.post(
     '/songs/import-chart',
     requireAuth,
+    requireAdmin,
     express.raw({ type: ['application/pdf', 'application/octet-stream', 'image/*'], limit: LIMITS.MAX_BODY_JSON }),
     async (req, res, next) => {
       try {
@@ -195,7 +196,7 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     },
   );
 
-  router.get('/songs/public-catalog/:slug', requireAuth, async (req, res, next) => {
+  router.get('/songs/public-catalog/:slug', requireAuth, requireAdmin, async (req, res, next) => {
     try {
       res.json(await getPublicChart(req.params.slug));
     } catch (error) {
@@ -261,6 +262,17 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
 
   router.post('/songs', requireAuth, (req, res) => {
     const { content, format_detected, visibility } = req.body;
+    const visError = validateVisibility(visibility);
+    if (visError) return res.status(400).json({ error: visError });
+    const isAdminUser = isAdminRole(req.user.role);
+    const wantsPublic = visibility === VISIBILITY.PUBLIC;
+    if (wantsPublic && !isAdminUser) {
+      return res.status(403).json({ error: 'Request a song to add it to the shared library.' });
+    }
+    // Admins keep the historic default of a shared chart; a member's own chart
+    // always stays personal unless an admin publishes it.
+    const finalVisibility =
+      wantsPublic || (isAdminUser && visibility !== VISIBILITY.PRIVATE) ? VISIBILITY.PUBLIC : VISIBILITY.PRIVATE;
     if (!content?.trim()) return res.status(400).json({ error: 'Content is required' });
     if (content.length > LIMITS.MAX_CONTENT)
       return res.status(400).json({ error: `Song content too large (max ${LIMITS.MAX_CONTENT / 1000}KB)` });
@@ -273,11 +285,7 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
       const langError = validateLanguage(meta.language);
       if (langError) return res.status(400).json({ error: langError });
     }
-    const visError = validateVisibility(visibility);
-    if (visError) return res.status(400).json({ error: visError });
-
     const fmt = format_detected?.trim() || null;
-    const finalVisibility = visibility === VISIBILITY.PRIVATE ? VISIBILITY.PRIVATE : VISIBILITY.PUBLIC;
     const result = Song.create(req.user.id, meta, content, finalVisibility, fmt);
     res.json({ id: result.lastInsertRowid });
   });
@@ -338,7 +346,10 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invalid song ID' });
     const existing = Song.findById(id);
-    if (!existing) return res.status(404).json({ error: 'Song not found or not yours' });
+    const isAdmin = isAdminRole(req.user.role);
+    if (!existing || (!isAdmin && existing.user_id !== req.user.id)) {
+      return res.status(404).json({ error: 'Song not found or not yours' });
+    }
     const { content, format_detected, visibility } = req.body;
     const finalContent = content?.trim() || existing.content;
     if (content && content.length > LIMITS.MAX_CONTENT)
@@ -362,7 +373,17 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
           ? VISIBILITY.PRIVATE
           : VISIBILITY.PUBLIC
         : existing.visibility;
-    const isAdmin = isAdminRole(req.user.role);
+    if (!isAdmin) {
+      // Only admins control the shared library: a member may keep editing the
+      // content of their own chart, but cannot publish a chart or pull one out
+      // of the shared set.
+      if (finalVisibility === VISIBILITY.PUBLIC && existing.visibility !== VISIBILITY.PUBLIC) {
+        return res.status(403).json({ error: 'Only admins can publish charts to the shared library.' });
+      }
+      if (existing.visibility === VISIBILITY.PUBLIC && finalVisibility !== VISIBILITY.PUBLIC) {
+        return res.status(403).json({ error: 'Only admins can change shared library charts.' });
+      }
+    }
     const result = Song.update(id, meta, finalContent, finalVisibility, fmt, isAdmin ? null : req.user.id);
     if (!result.changes) return res.status(404).json({ error: 'Song not found or not yours' });
     res.json({ success: true });
@@ -372,6 +393,15 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invalid song ID' });
     const isAdmin = isAdminRole(req.user.role);
+    if (!isAdmin) {
+      const existing = Song.findById(id);
+      if (!existing || existing.user_id !== req.user.id) {
+        return res.status(404).json({ error: 'Song not found or not yours' });
+      }
+      if (existing.visibility === VISIBILITY.PUBLIC) {
+        return res.status(403).json({ error: 'Only admins can remove charts from the shared library.' });
+      }
+    }
     const result = Song.delete(id, isAdmin ? null : req.user.id);
     if (!result.changes) return res.status(404).json({ error: 'Song not found or not yours' });
     res.json({ success: true });
@@ -394,7 +424,14 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
 
     const parentId = original.parent_id || original.id;
     const meta = extractMetadata(content);
-    const result = Song.createVersion(req.user.id, parentId, meta, content, original.visibility);
+    // Members can still make a personal arrangement or rollback version, never a new shared chart.
+    const result = Song.createVersion(
+      req.user.id,
+      parentId,
+      meta,
+      content,
+      isAdmin ? original.visibility : VISIBILITY.PRIVATE,
+    );
     res.json({ id: result.lastInsertRowid });
   });
 

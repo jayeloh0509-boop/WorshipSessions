@@ -1,0 +1,58 @@
+.song-requests-page {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.song-request-list,
+.song-request-card,
+.song-request-resolution {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.song-request-list {
+  margin-top: 1.5rem;
+}
+
+.song-request-card {
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.song-request-card :is(h3, p, .field) {
+  margin: 0;
+}
+
+.song-request-card > .btn {
+  justify-self: start;
+}
+
+.song-request-notes {
+  white-space: pre-wrap;
+}
+
+.song-request-heading,
+.song-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.song-request-heading {
+  justify-content: space-between;
+}
+
+.song-request-actions .field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.song-request-card :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+}

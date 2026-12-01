@@ -9,6 +9,7 @@ import { Pagination } from '../components/Pagination';
 import type { SongListItem } from '../types';
 import { getSessionItem, setSessionItem, getStoredUser } from '../lib/storage';
 import { LANGUAGES } from '../lib/languages';
+import { isAdminRole } from '../lib/chords';
 import '../styles/library-rehearsal.css';
 import '../styles/song-library-preview.css';
 import '../styles/song-library-premium.css';
@@ -145,7 +146,11 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
     }
   };
 
-  const userScope = getStoredUser()?.id ? String(getStoredUser()?.id) : 'guest';
+  const storedUser = getStoredUser();
+  const userScope = storedUser?.id ? String(storedUser.id) : 'guest';
+  const canAddSongs = !!storedUser && isAdminRole(storedUser.role);
+  const requestLabel = 'Request a song';
+  const addSong = () => navigate(canAddSongs ? 'song-edit' : 'song-requests');
   const [favorites, setFavorites] = useState<number[]>(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem(`cv_favorites:${userScope}`) || '[]');
@@ -287,13 +292,13 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
             <button
               type="button"
               className="clean-library-add"
-              aria-label="New Song"
-              onClick={() => navigate('song-edit')}
+              aria-label={canAddSongs ? 'New Song' : requestLabel}
+              onClick={addSong}
             >
               <span className="clean-library-add-icon" aria-hidden="true">
                 +
               </span>
-              {t('songs.newSong').replace(/^\s*\+\s*/, '')}
+              {canAddSongs ? t('songs.newSong').replace(/^\s*\+\s*/, '') : requestLabel}
             </button>
           </div>
         </header>
@@ -395,8 +400,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
                 </span>
                 <p>{emptyText}</p>
                 {!query.trim() && !languageFilter && libraryFilter === 'all' && (
-                  <button type="button" className="clean-library-empty-action" onClick={() => navigate('song-edit')}>
-                    {t('songs.addFirst')}
+                  <button type="button" className="clean-library-empty-action" onClick={addSong}>
+                    {canAddSongs ? t('songs.addFirst') : requestLabel}
                   </button>
                 )}
               </div>
@@ -477,8 +482,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
         <button className="btn btn-ghost btn-sm" onClick={doSearch}>
           {t('songs.search')}
         </button>
-        <button className="btn btn-sm" onClick={() => navigate('song-edit')}>
-          {t('songs.newSong')}
+        <button className="btn btn-sm" onClick={addSong}>
+          {canAddSongs ? t('songs.newSong') : requestLabel}
         </button>
         <button className="btn btn-ghost btn-sm" onClick={scanLibrary} disabled={healthBusy}>
           {healthBusy ? 'Scanning…' : 'Scan library'}
@@ -506,7 +511,7 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
           <EmptyState
             icon="&#127928;"
             text={query ? t('songs.noMatches') : t('songs.noSongs')}
-            action={!query ? { label: t('songs.addFirst'), onClick: () => navigate('song-edit') } : undefined}
+            action={!query ? { label: canAddSongs ? t('songs.addFirst') : requestLabel, onClick: addSong } : undefined}
           />
         ) : (
           visibleSongs.map((s) => (

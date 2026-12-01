@@ -60,7 +60,7 @@ function authToken(username) {
   const hash = bcrypt.hashSync('password123', 4);
   const id = db
     .prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)')
-    .run(username, hash, 'user').lastInsertRowid;
+    .run(username, hash, 'admin').lastInsertRowid;
   return jwt.sign({ id, username }, JWT_SECRET, { expiresIn: '30d' });
 }
 

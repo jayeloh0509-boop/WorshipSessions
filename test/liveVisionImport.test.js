@@ -24,7 +24,7 @@ if (process.env.WS_LIVE_VISION !== '1') {
     async () => {
       const id = db
         .prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)')
-        .run('vision-smoke-only', 'test-only-no-login', 'user').lastInsertRowid;
+        .run('vision-smoke-only', 'test-only-no-login', 'admin').lastInsertRowid;
       const token = jwt.sign({ id, username: 'vision-smoke-only' }, process.env.JWT_SECRET, { expiresIn: '5m' });
       const app = express();
       app.use('/api', createSongsRouter({ withSkipGlobal, exportLimiter }));

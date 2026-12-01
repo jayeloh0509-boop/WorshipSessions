@@ -18,7 +18,7 @@ interface BrowseViewProps {
 
 export function BrowseView({ navigate }: BrowseViewProps) {
   const api = useApi();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { t } = useI18n();
   const toast = useToast();
   const [songs, setSongs] = useState<SongListItem[]>([]);
@@ -117,7 +117,13 @@ export function BrowseView({ navigate }: BrowseViewProps) {
           <header className="clean-library-header">
             <div><p className="clean-library-eyebrow studio-eyebrow">THE SHARED LIBRARY</p><h1 className="clean-library-title">Songs</h1>
               <p className="studio-subtitle">Find the song. Make room for the moment.</p></div>
-            {user && <div className="clean-library-actions"><button type="button" className="clean-library-add" onClick={() => navigate('song-edit')}><span aria-hidden="true">+</span> New Song</button></div>}
+            {user && (
+              <div className="clean-library-actions">
+                <button type="button" className="clean-library-add" onClick={() => navigate(isAdmin ? 'song-edit' : 'song-requests')}>
+                  <span aria-hidden="true">+</span> {isAdmin ? 'New Song' : 'Request a song'}
+                </button>
+              </div>
+            )}
           </header>
           <form className="clean-library-search" onSubmit={(event) => { event.preventDefault(); doSearch(); }}>
             <div className="clean-library-search-input">

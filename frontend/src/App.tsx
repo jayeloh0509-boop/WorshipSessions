@@ -10,6 +10,7 @@ import { BrowseView } from './views/BrowseView';
 import { MySongsView } from './views/MySongsView';
 import { SongView } from './views/SongView';
 import { SongEditView } from './views/SongEditView';
+import { SongRequestsView } from './views/SongRequestsView';
 import { CorrectionView } from './views/CorrectionView';
 import { AuthView } from './views/AuthView';
 import { SetlistsView } from './views/SetlistsView';
@@ -53,6 +54,7 @@ export function parseHash(): Route {
   if (!hash) return { view: 'browse', params: {} };
 
   if (hash === 'my-songs') return { view: 'my-songs', params: {} };
+  if (hash === 'song-requests') return { view: 'song-requests', params: {} };
 
   // #tools and #tools/<slug>; unknown tool slugs fall back to the launcher
   if (hash === 'tools') return { view: 'tools', params: {} };
@@ -107,7 +109,8 @@ export function getSongLibraryPreviewVariant(
 export function getAuthSuccessView(
   previewVariant: ReturnType<typeof getSongLibraryPreviewVariant>,
   routeView?: string,
-): 'browse' | 'my-songs' {
+): 'browse' | 'my-songs' | 'song-requests' {
+  if (routeView === 'song-requests') return 'song-requests';
   return previewVariant || routeView === 'my-songs' ? 'my-songs' : 'browse';
 }
 
@@ -207,8 +210,8 @@ export function App() {
       let h = `#setlist/${params.id}/play`;
       if (params.index !== undefined) h += `/${params.index}`;
       location.hash = h;
-    } else if (view === 'my-songs') {
-      history.replaceState(null, '', `${location.pathname}${location.search}#my-songs`);
+    } else if (view === 'my-songs' || view === 'song-requests') {
+      history.replaceState(null, '', `${location.pathname}${location.search}#${view}`);
     } else if (
       ['browse', 'setlists', 'admin', 'settings', 'auth', 'about', 'public-setlists'].includes(view)
     ) {
@@ -251,7 +254,10 @@ export function App() {
           <BrowseView navigate={navigate} />
         );
       case 'song-edit':
+        if (!params.id && !isAdmin) return <SongRequestsView navigate={navigate} />;
         return <SongEditView songId={params.id ? parseInt(params.id) : undefined} navigate={navigate} />;
+      case 'song-requests':
+        return <SongRequestsView key={user.id} navigate={navigate} />;
       case 'correction':
         return params.id ? (
           <CorrectionView songId={parseInt(params.id)} navigate={navigate} />

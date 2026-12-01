@@ -16,7 +16,7 @@ const sampleSong = {
 const pageResponse = { songs: [sampleSong], total: 1, page: 1, limit: 20, totalPages: 1 };
 const mockApiCall = vi.fn();
 const mockToast = vi.fn();
-const mockUser = { id: 1, username: 'testuser' };
+const mockUser = { id: 1, username: 'testuser', role: 'owner' };
 const translations: Record<string, string> = {
   'songs.mySongs': 'My Songs',
   'songs.searchPlaceholder': 'Search title or artist...',

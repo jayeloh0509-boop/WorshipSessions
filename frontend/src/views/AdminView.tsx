@@ -229,6 +229,9 @@ export function AdminView({ navigate }: AdminViewProps) {
           <h1 className="view-title">{t('admin.title')}</h1>
           <p className="studio-page-description">Manage the library and the people who keep it growing.</p>
         </div>
+        <button type="button" className="btn btn-sm" onClick={() => navigate('song-requests')}>
+          Song request queue
+        </button>
       </div>
       <div className="admin-stats">
         <div className="stat-card">

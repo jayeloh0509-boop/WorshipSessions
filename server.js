@@ -6,6 +6,7 @@ const path = require('path');
 const { db } = require('./lib/db');
 const { createAuthRouter } = require('./routes/auth');
 const { createSongsRouter } = require('./routes/songs');
+const { createSongRequestsRouter } = require('./routes/songRequests');
 const { createSetlistsRouter } = require('./routes/setlists');
 const { createAdminRouter } = require('./routes/admin');
 const { createSettingsRouter } = require('./routes/settings');
@@ -61,6 +62,7 @@ app.use(
   }),
 );
 app.use('/api', createSongsRouter({ withSkipGlobal, exportLimiter }));
+app.use('/api', createSongRequestsRouter());
 app.use('/api', createSetlistsRouter());
 app.use('/api', createAdminRouter());
 app.use('/api', createSettingsRouter());

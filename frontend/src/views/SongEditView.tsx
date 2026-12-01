@@ -23,7 +23,7 @@ interface SongEditViewProps {
 
 export function SongEditView({ songId, navigate }: SongEditViewProps) {
   const apiCall = useApi();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { t } = useI18n();
   const toast = useToast();
   const [song, setSong] = useState<Song | null>(null);
@@ -206,7 +206,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
                 style={{ borderColor: 'var(--chord)' }}
                 onClick={saveAsVersion}
               >
-                {isOwner ? 'Save as New Version' : 'Save as My Version'}
+                {isAdmin && isOwner ? 'Save as New Version' : isAdmin ? 'Save as My Version' : 'Save as Private Version'}
               </button>
             )}
           </div>
@@ -288,7 +288,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           <span className="toggle">
             <input
               type="checkbox"
-              disabled={!isOwner}
+              disabled={!isOwner || !isAdmin}
               checked={visibility === 'public'}
               onChange={(e) => setVisibility(e.target.checked ? 'public' : 'private')}
             />
@@ -318,7 +318,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
             <span className={`format-badge ${state.formatBadge.cls}`}>{state.formatBadge.text}</span>
           )}
         </div>
-        {user && (
+        {isAdmin && (
           <div className="ocr-row">
             {!songId && (
               <button className="btn btn-sm" onClick={() => setSearchOpen(true)}>
@@ -425,7 +425,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           </div>
         </div>
       </div>
-      {song && isOwner && (
+      {song && isOwner && (isAdmin || song.visibility === 'private') && (
         <>
           <hr className="divider" />
           <button className="btn btn-danger btn-sm" onClick={deleteSong}>
@@ -433,7 +433,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           </button>
         </>
       )}
-      {ocrOpen && (
+      {isAdmin && ocrOpen && (
         <OcrModal
           onResult={(text, lang, method) => {
             let c = text;
@@ -474,7 +474,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
         />
       )}
       </section>
-      {searchOpen && (
+      {isAdmin && searchOpen && (
         <SongSearchModal onImport={(content) => setInitialContent(content)} onClose={() => setSearchOpen(false)} />
       )}
     </div>
