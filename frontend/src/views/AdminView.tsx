@@ -270,19 +270,19 @@ export function AdminView({ navigate }: AdminViewProps) {
         </div>
       )}
 
-      <h3 className="admin-section-title">Admin changelog</h3>
-      <section className="admin-changelog" aria-label="Admin changelog editor">
+      <details className="admin-changelog">
+        <summary className="admin-changelog-summary">
+          <span>Admin changelog</span>
+          <span className="admin-changelog-summary-count">
+            {changelog.length} {changelog.length === 1 ? 'entry' : 'entries'}
+          </span>
+        </summary>
         <div className="admin-changelog-header">
           <div>
             <div className="admin-eyebrow">Release notes</div>
-            <h2>Admin changelog</h2>
             <p>Draft and publish concise updates for administrators.</p>
           </div>
           <div className="admin-changelog-header-actions">
-            <div className="admin-changelog-count">
-              <strong>{changelog.length}</strong>
-              <span>{changelog.length === 1 ? 'entry' : 'entries'}</span>
-            </div>
             <button
               className="btn btn-sm"
               onClick={() => {
@@ -385,7 +385,7 @@ export function AdminView({ navigate }: AdminViewProps) {
             </article>
           ))}
         </div>
-      </section>
+      </details>
 
       <div className="ocr-invite-card">
         <div style={{ marginBottom: 14 }}>

@@ -91,7 +91,31 @@ async function main() {
     assert.equal(await other.getByRole('article').count(), 0);
 
     const owner = await open('fixture-owner', 1440);
-    await navTo(owner, 'Admin');
+    const ownerMobile = await open('fixture-owner', 320);
+    for (const [page, width] of [
+      [ownerMobile, 320],
+      [owner, 1440],
+    ]) {
+      await navTo(page, 'Admin');
+      const disclosure = page.locator('.admin-changelog > summary');
+      const newEntry = page.getByRole('button', { name: '+ New entry', includeHidden: true });
+      await disclosure.waitFor();
+      assert.match(await disclosure.innerText(), /Admin changelog\s+\d+ entr/);
+      assert.equal(await newEntry.isVisible(), false);
+      assert.ok((await disclosure.boundingBox()).height <= 52, 'Collapsed changelog fits in a single row');
+      await disclosure.press('Enter');
+      await newEntry.click();
+      const version = page.locator('.admin-changelog').getByLabel('Version');
+      await version.fill('unsaved fixture draft');
+      await disclosure.click();
+      assert.equal(await version.isVisible(), false);
+      await disclosure.press('Space');
+      assert.equal(await version.inputValue(), 'unsaved fixture draft');
+      const box = await disclosure.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width + 1);
+      await disclosure.click();
+    }
+    console.log('PASS: compact admin changelog, keyboard toggle and retained draft (320/1440px).');
     await owner.locator('main').getByRole('button', { name: 'Song request queue' }).click();
     await owner.getByRole('heading', { name: 'Song request queue' }).waitFor();
     const requested = owner.getByRole('article', { name: 'Morning Test Song' });
