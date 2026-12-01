@@ -193,21 +193,6 @@
   margin-bottom: 3px;
 }
 
-/* Chord labels in an intra-word run do not claim horizontal space. Ordinary
-   word-boundary chord columns keep their intrinsic width, which separates long
-   chord names without introducing gaps inside words such as "faithfulness". */
-.chart-reading-surface .chord-sheet .column-syllable:has(.lyrics:not(:empty)) .chord {
-  width: 0;
-  padding-right: 0;
-  overflow: visible;
-}
-
-.chart-reading-surface .chord-sheet .column-syllable-1 .chord {
-  transform: translateY(-1.3em);
-}
-.chart-reading-surface .chord-sheet .column-syllable-2 .chord {
-  transform: translateY(-2.95em);
-}
 
 .chart-reading-surface .chord-sheet .lyrics {
   font-family: var(--font-sans);

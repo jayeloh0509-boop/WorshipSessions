@@ -134,7 +134,7 @@ async function main() {
       name: 'Morning Test Song.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from(
-        '{title: Morning Test Song}\n{artist: Acoustic release}\n{key: C}\n\nVerse\n[C]A synthetic test [G]chart',
+        '{title: Morning Test Song}\n{artist: Acoustic release}\n{key: C}\n\nVerse\n[C]A synthetic test [G]chart\n[F]See [Csus]beau-[C]ty [Am7]',
       ),
     });
     await owner.getByRole('button', { name: 'Import into editor' }).waitFor();
@@ -144,6 +144,38 @@ async function main() {
     await owner.getByRole('button', { name: 'Save', exact: true }).click();
     await owner.waitForURL(/#song\/\d+$/);
     await owner.getByRole('heading', { name: 'Morning Test Song', exact: true }).waitFor();
+    for (const width of [320, 390, 1440]) {
+      await owner.setViewportSize({ width, height: 900 });
+      const row = owner.locator('.chart-reading-surface .chord-sheet .row').filter({ hasText: 'Csus' });
+      await row.waitFor();
+      const placements = await row.locator('.chord').evaluateAll((chords) =>
+        chords
+          .filter((chord) => chord.textContent.trim())
+          .map((chord) => {
+            const r = chord.getBoundingClientRect();
+            const lyric = chord.nextElementSibling.getBoundingClientRect();
+            return {
+              chord: chord.textContent.trim(),
+              x: r.x,
+              right: r.right,
+              y: r.y,
+              bottom: r.bottom,
+              lyricX: lyric.x,
+              lyricY: lyric.y,
+            };
+          }),
+      );
+      assert.deepEqual(
+        placements.map((p) => p.chord),
+        ['F', 'Csus', 'C', 'Am7'],
+      );
+      for (const [i, p] of placements.entries()) {
+        assert.ok(Math.abs(p.y - placements[0].y) <= 1, `Stacked chord ${p.chord} at ${width}px`);
+        assert.ok(Math.abs(p.x - p.lyricX) <= 1 && p.bottom <= p.lyricY + 1, `Chord anchor ${p.chord} at ${width}px`);
+        if (i) assert.ok(placements[i - 1].right <= p.x + 1, `Chord overlap at ${width}px`);
+      }
+    }
+    console.log('PASS: close chord changes share one baseline and stay on their lyric anchors (320/390/1440px).');
 
     await owner.goto(`${server.base}/#song-requests`);
     await requested.getByRole('button', { name: 'Link a public chart' }).click();

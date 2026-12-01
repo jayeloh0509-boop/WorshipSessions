@@ -286,7 +286,7 @@ Verse 1
     ]);
   });
 
-  it('keeps intra-word lyric runs continuous and gives collocated chords separate lanes', () => {
+  it('preserves lyric text and the exact chord anchors for close changes within a word', () => {
     const html = renderChordPro('Verse 1\n[D]faith[Gadd9]ful[D/F#]ness [A/C#]a[Cmaj7#11/E]gain');
     const root = document.createElement('div');
     root.innerHTML = html;
@@ -297,26 +297,7 @@ Verse 1
       'ful',
       'ness',
     ]);
-    expect(columns.slice(0, 3).map((column) => column.classList.contains('column-syllable'))).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    expect(columns.slice(0, 3).map((column) => column.classList.contains('column-syllable-0'))).toEqual([
-      true,
-      false,
-      false,
-    ]);
-    expect(columns.slice(0, 3).map((column) => column.classList.contains('column-syllable-1'))).toEqual([
-      false,
-      true,
-      false,
-    ]);
-    expect(columns.slice(0, 3).map((column) => column.classList.contains('column-syllable-2'))).toEqual([
-      false,
-      false,
-      true,
-    ]);
+    expect(root.querySelector('.column-syllable')).toBeNull();
     expect(
       columns
         .slice(0, 3)
@@ -329,7 +310,7 @@ Verse 1
         .map((column) => column.querySelector('.lyrics')?.textContent)
         .join(''),
     ).toBe('again');
-    expect(columns.slice(3, 5).map((column) => column.classList.contains('column-syllable'))).toEqual([true, true]);
+
     expect(columns.map((column) => column.querySelector('.chord')?.textContent?.trim())).toEqual([
       'D',
       'Gadd9',
@@ -339,12 +320,11 @@ Verse 1
     ]);
   });
 
-  it('keeps ordinary word-boundary chords out of the syllable-spacing treatment', () => {
+  it('preserves ordinary word-boundary chords', () => {
     const root = document.createElement('div');
     root.innerHTML = renderChordPro('[Cmaj7#11/E]again [Bm7b5/F]we sing');
     const columns = [...root.querySelectorAll('.column')];
 
-    expect(columns.map((column) => column.classList.contains('column-syllable'))).toEqual([false, false, false]);
     expect(columns.map((column) => column.querySelector('.chord')?.textContent?.trim())).toEqual([
       'Cmaj7#11/E',
       'Bm7b5/F',
