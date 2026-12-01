@@ -82,6 +82,11 @@ export function getTransposeDelta(fromKey: string, toKey: string): number {
 
 /** Return a bounded transposition that reaches the requested pitch class. */
 export function getTransposeForKeyTarget(currentTranspose: number, fromKey: string, toKey: string): number {
-  const nextTranspose = currentTranspose + getTransposeDelta(fromKey, toKey);
-  return nextTranspose > 11 ? nextTranspose - 12 : nextTranspose;
+  const delta = getTransposeDelta(fromKey, toKey);
+  return delta === 0 ? normalizeTransposeOffset(currentTranspose) : (currentTranspose + delta) % 12 || 0;
+}
+
+/** Chart chord symbols do not encode octaves; keep the equivalent signed offset saveable. */
+export function normalizeTransposeOffset(semitones: number): number {
+  return Math.abs(semitones) <= 12 ? semitones : semitones % 12 || 0;
 }

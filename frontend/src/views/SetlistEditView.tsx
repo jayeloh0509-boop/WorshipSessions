@@ -13,7 +13,7 @@ import { SetlistEntryCard } from '../components/SetlistEntryCard';
 import type { Setlist, SongListItem } from '../types';
 import { useDragReorder } from '../hooks/useDragReorder';
 import { getSongKey } from '../lib/chords';
-import { getTransposeDelta } from '../lib/keys';
+import { getTransposeForKeyTarget, normalizeTransposeOffset } from '../lib/keys';
 
 interface SetlistEditViewProps {
   setlistId: number | string;
@@ -259,7 +259,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     if (!setlist) return;
     const entry = reorderedEntries[idx];
     if (!entry) return;
-    const newTranspose = (entry.transpose ?? 0) + delta;
+    const newTranspose = normalizeTransposeOffset((entry.transpose ?? 0) + delta);
     const performanceKey = entry.performance_key
       ? getSongKey(entry.content_override || entry.content, newTranspose)
       : entry.performance_key;
@@ -299,10 +299,9 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     const entry = reorderedEntries[idx];
     const currentKey = getSongKey(entry.content_override || entry.content, entry.transpose);
     const requestedKey = values.performance_key.trim();
-    let transpose =
-      requestedKey && currentKey ? entry.transpose + getTransposeDelta(currentKey, requestedKey) : entry.transpose;
-    while (transpose > 12) transpose -= 12;
-    while (transpose < -12) transpose += 12;
+    const transpose = requestedKey && currentKey
+      ? getTransposeForKeyTarget(entry.transpose, currentKey, requestedKey)
+      : normalizeTransposeOffset(entry.transpose);
     const updates = {
       performance_key: requestedKey || null,
       song_notes: values.song_notes.trim(),

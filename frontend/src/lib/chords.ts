@@ -1,7 +1,7 @@
 import * as ChordSheetJS from 'chordsheetjs';
 import { escHtml } from './util';
 import { normalizeKey, normalizeChord, preferredAccidental, getTransposeDelta } from './keys';
-import { SEPARATOR_TOKEN_RE } from './theory';
+import { noteToPc, parseKeyName, pcToName, SEPARATOR_TOKEN_RE } from './theory';
 import type { SetlistEntry, SetlistPreferences } from '../types';
 
 const PARSER_NAMES = [
@@ -232,9 +232,26 @@ const NON_CHORD_BAR_TOKEN_RE = /^(?:-+|%|x\d+|\d+x|N\.?C\.?)$/i;
 // "///|", etc.) with nothing else in it — used by ResponsiveHtmlFormatter to
 // tell a real lyric line apart from an instrumental bar-notation line whose
 // "lyrics" are just layout punctuation.
-const BAR_PUNCTUATION_RE = /^[|/]+$/;
+const BAR_PUNCTUATION_RE = /^[|/\\]+$/;
 
-function parseCompactBarSegment(segment: string): string | null {
+const PLAYBACK_NOTE = String.raw`[A-G](?:#{1,2}|b{1,2})?`;
+const PLAYBACK_CHORD_RE = new RegExp(String.raw`^(${PLAYBACK_NOTE})(6/9|[^/]*?)(?:/(${PLAYBACK_NOTE}))?$`);
+const LEGACY_SUFFIX_RE = new RegExp(
+  String.raw`^(?:6/9|(?:maj|min|m|dim|aug)?${COMPACT_BAR_EXTENSION}?(?:sus[24]?)?|[°ø∆Δ+]${COMPACT_BAR_EXTENSION}?)(?:${COMPACT_BAR_DECORATION}|\((?:add|no|sus)?(?:#{1,2}|b{1,2})?(?:2|3|4|5|6|7|9|11|13)\))*$`,
+);
+
+function playbackChordParts(symbol: string) {
+  const match = PLAYBACK_CHORD_RE.exec(symbol);
+  if (!match) return null;
+  const [, root, suffix, bass] = match;
+  if (isCompactBarChord(symbol) || /^(?:m|min)Maj(?:7|9|11|13)$/.test(suffix)) return { root, suffix, bass };
+  // Only broaden recognized legacy conventions, not arbitrary prose or ambiguous slash chains.
+  const compactSuffix = suffix.replace(/^\s+(?=add\s*\d)/, '').replace(/(?<=add)\s+(?=\d)/g, '');
+  const legacy = /##|bb/.test(root + (bass ?? '')) || /\(|\s|^6\/9|^\d+sus$/.test(suffix);
+  return legacy && LEGACY_SUFFIX_RE.test(compactSuffix) ? { root, suffix, bass } : null;
+}
+
+function parseCompactBarSegment(segment: string, isChord = isCompactBarChord): string | null {
   // Non-chord notation that legitimately shares a bar line with real chords
   // (N.C., %, x2/2x repeat counts, dash rests) — pass through as literal
   // text rather than rejecting the whole group or trying to bracket/transpose
@@ -243,7 +260,7 @@ function parseCompactBarSegment(segment: string): string | null {
 
   const parts = segment.split(/(\/{2,})/);
   if (parts.length === 1) {
-    if (isCompactBarChord(segment)) return `[${segment}]`;
+    if (isChord(segment)) return `[${segment}]`;
     // A complete slash chord can carry a trailing SINGLE "/" as a glued hold
     // marker too, not just a "//" run — e.g. Firm Foundation's real stored
     // Interlude: "Ebmaj7/F/" (Ebmaj7 over F, held one extra beat). The
@@ -257,12 +274,12 @@ function parseCompactBarSegment(segment: string): string | null {
     // existing "[| C/ |]" test locks in treating it as invalid rather than
     // guessing.
     const trailingHold = segment.match(/^(.+\/.*[^/])(\/+)$/);
-    if (trailingHold && isCompactBarChord(trailingHold[1])) {
+    if (trailingHold && isChord(trailingHold[1])) {
       return `[${trailingHold[1]}]${trailingHold[2]}`;
     }
     return null;
   }
-  if (!parts[0] || !isCompactBarChord(parts[0])) return null;
+  if (!parts[0] || !isChord(parts[0])) return null;
 
   let output = `[${parts[0]}]`;
   for (let index = 1; index < parts.length; index += 2) {
@@ -273,7 +290,7 @@ function parseCompactBarSegment(segment: string): string | null {
       if (index !== parts.length - 2) return null;
       continue;
     }
-    if (!isCompactBarChord(nextChord)) return null;
+    if (!isChord(nextChord)) return null;
     output += `[${nextChord}]`;
   }
   return output;
@@ -313,7 +330,7 @@ function parseCompactBarSegment(segment: string): string | null {
 //    so relaxing this boundary doesn't let prose through — e.g. "[Chorus |
 //    Bridge]" still fails because "Chorus" isn't a valid chord token, not
 //    because it lacks outer pipes.
-function expandCompactBarGroup(inner: string): string | null {
+function expandCompactBarGroup(inner: string, playback = false): string | null {
   const trimmed = inner.trim();
   if (!trimmed.includes('|')) return null;
 
@@ -321,6 +338,7 @@ function expandCompactBarGroup(inner: string): string | null {
   let cursor = 0;
   let hasChord = false;
   let heldNoChord = false;
+  const isChord = playback ? (symbol: string) => playbackChordParts(symbol) !== null : isCompactBarChord;
   while (cursor < inner.length) {
     if (/\s|\|/.test(inner[cursor])) {
       output += inner[cursor];
@@ -330,11 +348,23 @@ function expandCompactBarGroup(inner: string): string | null {
 
     let end = cursor;
     while (end < inner.length && !/\s|\|/.test(inner[end])) end += 1;
+    const repeat = playback && /^\(play\s+(?:once|twice|\d+\s+times?)\)/i.exec(inner.slice(cursor));
+    if (repeat && hasChord && /^\s*(?:\||$)/.test(inner.slice(cursor + repeat[0].length))) {
+      output += repeat[0];
+      cursor += repeat[0].length;
+      continue;
+    }
+    // Some charts write a suffix with spaces, such as `B(add 4)`.
+    const spacedChord =
+      playback &&
+      /^[A-G][#b]?(?:\(add\s+\d+\)|\s+add\s+\d+)(?:\/[A-G](?:#{1,2}|b{1,2})?)?(?=\s|\||$)/.exec(inner.slice(cursor));
+    if (spacedChord && isChord(spacedChord[0])) end = cursor + spacedChord[0].length;
     const token = inner.slice(cursor, end);
 
-    if (/^\/+$/.test(token)) {
-      if (hasChord) {
-        output += token;
+    if (/^\/+$/.test(token) || (playback && /^\\+$/.test(token))) {
+      if (hasChord || (playback && heldNoChord)) {
+        // ChordPro treats a single backslash as an escape. Double it for the parser only.
+        output += token.startsWith('\\') ? token.repeat(2) : token;
       } else if (!heldNoChord) {
         return null;
       }
@@ -345,7 +375,12 @@ function expandCompactBarGroup(inner: string): string | null {
     }
 
     const compactHold = token.match(/^(.+?)(\/+)$/);
-    if (compactHold && compactHold[1].includes('/') && isCompactBarChord(compactHold[1])) {
+    // A one-slash suffix is a hold if immediately followed by another explicit hold in the same measure.
+    if (
+      compactHold &&
+      isChord(compactHold[1]) &&
+      (compactHold[1].includes('/') || (playback && /^\s+\/+(?=\s|\||$)/.test(inner.slice(end))))
+    ) {
       output += `[${compactHold[1]}]${compactHold[2]}`;
       hasChord = true;
       heldNoChord = false;
@@ -353,7 +388,7 @@ function expandCompactBarGroup(inner: string): string | null {
       continue;
     }
 
-    const expanded = parseCompactBarSegment(token);
+    const expanded = parseCompactBarSegment(token, isChord);
     if (expanded === null) return null;
     output += expanded;
     if (/^N\.?C\.?$/i.test(token)) {
@@ -370,6 +405,34 @@ function expandCompactBarGroup(inner: string): string | null {
 
 function expandCompactBarNotation(text: string): string {
   return text.replace(/\[([^\]\n]*\|[^\]\n]*)\]/g, (match, inner: string) => expandCompactBarGroup(inner) ?? match);
+}
+
+function expandPlaybackNotation(content: string): string {
+  return content
+    .split('\n')
+    .map((line) => {
+      if (/^\s*\{/.test(line)) return line;
+      const rawBar = /^(\s*)(\|.*\|)(\s*(?:(?:x|×)\s*\d+|\d+\s*x)?\s*)$/i.exec(line);
+      if (rawBar && !line.includes('[') && !glueBarNotationLine(rawBar[2])) {
+        const expanded = expandCompactBarGroup(rawBar[2], true);
+        if (expanded) return rawBar[1] + expanded + rawBar[3];
+      }
+      return line.replace(/\[([^\][\n]+)\]/g, (whole, inner: string) => {
+        if (inner.includes('|')) {
+          if (expandCompactBarGroup(inner) !== null) return whole;
+          return expandCompactBarGroup(inner, true) ?? whole;
+        }
+        if (playbackChordParts(inner.trim())) return whole;
+        const expanded = inner
+          .split(/([\s,]+)/)
+          .map((token) =>
+            !token || /^[\s,]+$/.test(token) ? token : parseCompactBarSegment(token, (c) => !!playbackChordParts(c)),
+          );
+        const result = expanded.join('');
+        return !expanded.includes(null) && (result.match(/\[/g)?.length ?? 0) >= 2 ? result : whole;
+      });
+    })
+    .join('\n');
 }
 
 // Real chord charts (typed by hand, pasted from a songbook, or extracted
@@ -954,40 +1017,91 @@ function transposeUnsupportedSymbolChords(song: ChordSheetJS.Song, semitones: nu
   });
 }
 
-// Reads the key ChordSheetJS lands on after a plain (no-accidental) transpose,
-// falling back to the first real chord root when the song has no {key}
-// directive. Used only to pick a single accidental for the whole song below —
-// a lone note has no internal-consistency problem, so the plain transpose's
-// default spelling is a safe source for this regardless of what it later does
-// to individual chords.
-function detectDestinationKey(transposedNoAccidental: ChordSheetJS.Song): string | null {
-  const keyRaw =
-    transposedNoAccidental.key ||
-    (transposedNoAccidental.getMetadataValue ? transposedNoAccidental.getMetadataValue('key') : null);
-  const key = typeof keyRaw === 'string' ? keyRaw : keyRaw?.toString() || null;
-  return key || firstChordRoot(transposedNoAccidental);
+function declaredPlaybackKey(content: string): string | null {
+  return (
+    /^\s*\{\s*key\s*:\s*([^}]*)\}/im.exec(content)?.[1].trim() ||
+    /^\s*\{\s*k\s*:\s*([^}]*)\}/im.exec(content)?.[1].trim() ||
+    null
+  );
+}
+
+function parsePlaybackSong(content: string): ChordSheetJS.Song | null {
+  const expanded = expandPlaybackNotation(content);
+  if (expanded === content) return parseSongAuto(content);
+  // A new bracketed bar must not turn an existing chords-over-lyrics verse
+  // into literal text. Parse its original layout before introducing brackets.
+  if (!/\[[A-G][^\]\n]*\]/.test(content)) {
+    const original = parseSongAutoWithFormat(content);
+    if (original?.format && original.format !== 'ChordPro') {
+      const formatter = new ChordSheetJS.ChordProFormatter({ normalizeChords: false } as Record<string, unknown>);
+      return parseSongAuto(expandPlaybackNotation(formatter.format(original.song))) ?? original.song;
+    }
+  }
+  return parseSongAuto(expanded);
+}
+
+function playbackKey(content: string, semitones: number, parsed?: ChordSheetJS.Song | null): string {
+  const declared = declaredPlaybackKey(content);
+  if (declared) {
+    const key = parseKeyName(declared[0].toUpperCase() + declared.slice(1));
+    // Do not guess a tonic for a malformed declaration such as `D , F#`.
+    return key ? normalizeKey(pcToName(key.tonicPc + semitones) + (key.minor ? 'm' : '')) : declared;
+  }
+  const song = parsed === undefined ? parsePlaybackSong(content) : parsed;
+  for (const paragraph of song?.paragraphs ?? []) {
+    for (const line of paragraph.lines) {
+      for (const item of line.items) {
+        const symbol = (item as { chords?: string }).chords?.trim();
+        if (!symbol) continue;
+        const chord = playbackChordParts(symbol[0].toUpperCase() + symbol.slice(1));
+        if (!chord) continue;
+        const pc = noteToPc(chord.root);
+        if (pc !== null)
+          return normalizeKey(pcToName(pc + semitones) + (/^(?:m(?!aj)|min)/.test(chord.suffix) ? 'm' : ''));
+      }
+    }
+  }
+  return '';
+}
+
+// Read legacy symbols from the source pairs: the library may leave them
+// untouched or mistake their second accidental for part of the chord suffix.
+function transposeLegacyChords(
+  source: ChordSheetJS.Song,
+  destination: ChordSheetJS.Song,
+  semitones: number,
+  accidental: '#' | 'b',
+) {
+  const originals: string[] = [];
+  source.mapChordLyricsPairs((pair) => {
+    originals.push(pair.chords);
+    return pair;
+  });
+  let index = 0;
+  destination.mapChordLyricsPairs((pair) => {
+    const original = originals[index++]?.trim();
+    if (!original || !/[()\s]|6\/9|(?:##|bb)|\dsus$/.test(original)) return pair;
+    const chord = playbackChordParts(original);
+    if (!chord) return pair;
+    const rootPc = noteToPc(chord.root);
+    const bassPc = chord.bass ? noteToPc(chord.bass) : null;
+    const spell = (pc: number) => pcToName(pc + semitones, accidental === 'b' ? 'flat' : 'sharp');
+    if (rootPc !== null) pair.chords = `${spell(rootPc)}${chord.suffix}${bassPc === null ? '' : `/${spell(bassPc)}`}`;
+    return pair;
+  });
 }
 
 export function prepareSong(content: string, semitones = 0, nashville = false): ChordSheetJS.Song | null {
   try {
-    const song = parseSongAuto(content);
+    const song = parsePlaybackSong(content);
     if (!song) return null;
 
     let transposed = song;
     if (semitones !== 0) {
-      // ChordSheetJS's default transpose() picks sharp or flat per chord
-      // independently, which produces mixed spelling within one key (e.g.
-      // G# Bbm Cm C# Eb Fm Gdim when transposing to "Ab"). Detect the
-      // destination key first, then re-transpose the whole song with one
-      // consistent accidental matching the app's canonical key label.
-      const provisional = song.transpose(semitones);
-      const destKey = detectDestinationKey(provisional);
-      const accidental = destKey ? preferredAccidental(destKey) : undefined;
-
-      transposed = accidental ? song.transpose(semitones, { accidental }) : provisional;
-      // ChordSheetJS preserves °, ø, and ∆ tokens but does not transpose their
-      // roots. Handle those accepted symbols explicitly without rewriting source.
+      const accidental = preferredAccidental(playbackKey(content, semitones, song));
+      transposed = song.transpose(semitones, { accidental });
       transposeUnsupportedSymbolChords(transposed, semitones, accidental);
+      transposeLegacyChords(song, transposed, semitones, accidental);
       // A small set of spellings (A#/D#/Cb) that should never appear
       // regardless of the accidental chosen above.
       fixChordAccidentals(transposed);
@@ -1049,20 +1163,7 @@ export function convertToNashville(song: ChordSheetJS.Song, key: string): ChordS
 }
 
 export function getSongKey(content: string, semitones = 0): string {
-  try {
-    const parser = new ChordSheetJS.ChordProParser();
-    const song = parser.parse(content);
-    const transposed = semitones !== 0 ? song.transpose(semitones) : song;
-    const keyRaw = transposed.key || (transposed.getMetadataValue ? transposed.getMetadataValue('key') : null);
-    const key = typeof keyRaw === 'string' ? keyRaw : keyRaw?.toString() || null;
-    if (key) return normalizeKey(key);
-    // Fallback: derive key from first chord
-    const root = firstChordRoot(transposed);
-    if (root) return normalizeKey(root);
-  } catch {
-    /* fall through */
-  }
-  return '';
+  return playbackKey(content, semitones);
 }
 
 export function songHasKey(content: string, semitones: number): boolean {

@@ -75,6 +75,18 @@ describe('SetlistPlayView', () => {
     });
   });
 
+  it('does not accumulate past the save range when picking D → C → E', () => {
+    const player = (useSetlistPlayer as Mock)();
+    (useSetlistPlayer as Mock).mockReturnValue({
+      ...player,
+      entry: { ...player.entry, content: '{key: D}\n[D]Sing', transpose: 10 },
+    });
+    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    fireEvent.click(screen.getByRole('button', { name: /change key, currently C/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'E' }));
+    expect(mockUpdateEntry).toHaveBeenCalledWith({ transpose: 2 });
+  });
+
   it('sets the absolute recording-key offset without saving the setlist', () => {
     const player = (useSetlistPlayer as Mock)();
     (useSetlistPlayer as Mock).mockReturnValue({

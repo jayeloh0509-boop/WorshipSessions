@@ -29,7 +29,7 @@ import {
   autoFit,
 } from '../lib/chords';
 import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
-import { getTransposeDelta } from '../lib/keys';
+import { getTransposeForKeyTarget, normalizeTransposeOffset } from '../lib/keys';
 import type { Setlist } from '../types';
 import '../styles/live-mode.css';
 
@@ -160,7 +160,7 @@ export function SetlistPlayView({
   const transpose = useCallback(
     (delta: number) => {
       if (!setlist || !entry) return;
-      updateEntry({ transpose: entry.transpose + delta });
+      updateEntry({ transpose: normalizeTransposeOffset(entry.transpose + delta) });
     },
     [setlist, entry, updateEntry],
   );
@@ -208,13 +208,10 @@ export function SetlistPlayView({
   const pickKey = useCallback(
     (targetKey: string) => {
       if (!entry) return;
-      const currentKey = getSongKey(content, entry.transpose);
-      const delta = getTransposeDelta(currentKey, targetKey);
-      if (delta !== 0) {
-        transpose(delta);
-      }
+      const next = getTransposeForKeyTarget(entry.transpose, keyDisplay, targetKey);
+      if (next !== entry.transpose) updateEntry({ transpose: next });
     },
-    [entry, content, transpose],
+    [entry, keyDisplay, updateEntry],
   );
 
   // Inline editor
