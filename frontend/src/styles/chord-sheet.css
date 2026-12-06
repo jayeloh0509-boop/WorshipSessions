@@ -146,6 +146,39 @@
   vertical-align: top;
 }
 
+/* Dense words keep the same chord baseline, even when an extended label
+   needs to shift right. The guide ends at the original syllable. */
+.chord-sheet .lyric-word-dense {
+  position: relative;
+  padding-inline-end: var(--chord-word-tail);
+}
+
+.chord-sheet .lyric-word-dense > .column {
+  width: var(--lyric-fragment-width);
+}
+
+.chord-sheet .lyric-word-dense .chord {
+  width: max-content;
+  translate: var(--chord-label-offset) 0;
+}
+
+.chord-sheet .row:has(> .lyric-word-dense) .column > .lyrics {
+  margin-block-start: 8px;
+}
+
+.chord-sheet .chord-anchor-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 8px;
+  top: var(--chord-guide-top);
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
 /* Bar-notation / instrumental rows (Intro, Interlude, etc.) are a run of
    many small chord chips with only bar ("|") and hold-beat ("/") punctuation
    between them, no real lyric words — the default 1px column gap reads as
@@ -209,12 +242,9 @@
   line-height: 1.5;
   min-height: 1.5em;
   display: block;
-  /* A word's column is sized to whichever is wider, itself or its chord.
-     When a long chord symbol (e.g. "Bbm7", "Bb/D") sits over a short word,
-     centering the word keeps the leftover width from all piling up after
-     it as one large, odd-looking gap. Chords stay left-anchored so the
-     far more common case — word wider than its chord — is unaffected. */
-  text-align: center;
+  /* Align lyric ink with its chord. Centering a short attached fragment
+     under a long label puts the label's spare width inside the word. */
+  text-align: start;
 }
 
 /* Chord-only rows (intros, instrumental breaks) emit empty lyric lines —

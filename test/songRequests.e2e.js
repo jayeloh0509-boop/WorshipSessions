@@ -180,7 +180,7 @@ async function main() {
 
     // Seed exact inline chords directly; the import path can normalize them.
     const wrapFixture =
-      '{title: Wrap Geometry}\n{key: C}\n\nVerse\nAll the people here have seen a [G]rea[Cmaj7/E]son to sing today';
+      '{title: Wrap Geometry}\n{key: C}\n\nVerse\nAll the people here have seen a [G]rea[Cmaj7/E]son to sing today\nWe sing Yo[Cmaj7/E]u\nWe sing Yo[D]u [Cmaj7/E]Y[A]o[E]u';
     const created = await fetch(`${server.base}/api/songs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
@@ -192,7 +192,7 @@ async function main() {
     await owner.goto(`${server.base}/#song/${id}`);
     for (const width of [320, 390, 768, 1440]) {
       await owner.setViewportSize({ width, height: 900 });
-      const splitWord = owner.locator('.chart-reading-surface .lyric-word').filter({ hasText: 'Cmaj7/E' });
+      const splitWord = owner.locator('.chart-reading-surface .lyric-word').filter({ hasText: 'reaCmaj7/Eson' });
       const word = await splitWord.evaluate((element) =>
         [...element.querySelectorAll('.column')].map((column) => {
           const [chord, lyric] = column.children;
@@ -216,6 +216,51 @@ async function main() {
       assert.ok(Math.abs(word[0].y - word[1].y) <= 1 && Math.abs(word[0].lyricY - word[1].lyricY) <= 1);
       assert.ok(word[0].right <= word[1].x + 1);
       for (const part of word) assert.ok(Math.abs(part.x - part.lyricX) <= 1 && part.bottom <= part.lyricY + 1);
+      const measureWord = (label) =>
+        owner
+          .locator('.chart-reading-surface .lyric-word')
+          .filter({ hasText: label })
+          .evaluate((element) => {
+            const parts = [...element.querySelectorAll('.column')].map(({ children: [chord, lyric] }) => {
+              const ink = document.createRange();
+              ink.selectNodeContents(lyric);
+              const value = ink.getBoundingClientRect();
+              const glyphs = { left: value.left, right: value.right, top: value.top };
+              ink.selectNodeContents(chord);
+              const label = ink.getBoundingClientRect();
+              return { glyphs, label: { left: label.left, right: label.right, top: label.top, bottom: label.bottom } };
+            });
+            const svg = element.querySelector('.chord-anchor-guides');
+            const svgBox = svg?.getBoundingClientRect();
+            const guides = [...(svg?.querySelectorAll('line') ?? [])].map((line) => ({
+              start: svgBox.left + Number(line.getAttribute('x1')),
+              anchor: svgBox.left + Number(line.getAttribute('x2')),
+              top: svgBox.top + Number(line.getAttribute('y1')),
+              bottom: svgBox.top + Number(line.getAttribute('y2')),
+            }));
+            return { parts, guides };
+          });
+      const single = await measureWord('YoCmaj7/Eu');
+      assert.ok(
+        Math.abs(single.parts[0].glyphs.right - single.parts[1].glyphs.left) <= 1,
+        `A word looked split at ${width}px`,
+      );
+      assert.ok(Math.abs(single.parts[1].glyphs.left - single.parts[1].label.left) <= 1);
+      const beforeDense = await measureWord('YoDu');
+      assert.ok(Math.abs(beforeDense.parts[0].glyphs.top - beforeDense.parts[1].glyphs.top) <= 1);
+      const dense = await measureWord('Cmaj7/EYAoEu');
+      assert.equal(dense.parts.length, 3);
+      assert.equal(dense.guides.length, 2);
+      for (let i = 1; i < dense.parts.length; i++) {
+        const prev = dense.parts[i - 1],
+          cur = dense.parts[i],
+          guide = dense.guides[i - 1];
+        assert.ok(Math.abs(prev.glyphs.right - cur.glyphs.left) <= 1);
+        assert.ok(Math.abs(prev.glyphs.top - cur.glyphs.top) <= 1);
+        assert.ok(Math.abs(prev.label.top - cur.label.top) <= 1 && prev.label.right <= cur.label.left + 1);
+        assert.ok(Math.abs(guide.start - cur.label.left) <= 1 && Math.abs(guide.anchor - cur.glyphs.left) <= 1);
+        assert.ok(guide.top >= cur.label.bottom - 1 && guide.bottom <= cur.glyphs.top + 1);
+      }
     }
     console.log('PASS: close chord changes share one baseline and split words stay together (320/390/768/1440px).');
 

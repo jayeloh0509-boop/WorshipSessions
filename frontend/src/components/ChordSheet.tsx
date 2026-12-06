@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { layoutDenseChordWords } from '../lib/chordWordLayout';
 import { fontScaleValue } from '../lib/chords';
 
 interface ChordSheetProps {
@@ -22,6 +23,20 @@ export function ChordSheet({
 }: ChordSheetProps) {
   // Manual/Legacy Scaling Logic
   const manualScale = fontScaleValue(fontSize || 0);
+  const output = useRef<HTMLDivElement>(null);
+  const markup = useMemo(() => ({ __html: html }), [html]);
+  useLayoutEffect(() => {
+    const root = output.current;
+    if (!root) return;
+    const layout = () => layoutDenseChordWords(root);
+    layout();
+    window.addEventListener('resize', layout);
+    document.fonts?.addEventListener('loadingdone', layout);
+    return () => {
+      window.removeEventListener('resize', layout);
+      document.fonts?.removeEventListener('loadingdone', layout);
+    };
+  }, [html, manualScale, lineSpacing, tone, twoCol, autoFit]);
 
   const style = {
     ...(manualScale ? { '--font-scale': String(manualScale) } : {}),
@@ -45,7 +60,7 @@ export function ChordSheet({
 
   return (
     <div className={cls} style={style}>
-      <div id={outputId} className="chord-output" dangerouslySetInnerHTML={{ __html: html }} />
+      <div ref={output} id={outputId} className="chord-output" dangerouslySetInnerHTML={markup} />
     </div>
   );
 }
