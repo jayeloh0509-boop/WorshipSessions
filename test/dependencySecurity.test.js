@@ -85,7 +85,7 @@ for (const [name, minimum] of Object.entries(floors)) {
 }
 
 const frontendLock = JSON.parse(fs.readFileSync(path.join(root, 'frontend/package-lock.json'), 'utf8'));
-for (const [name, minimum] of Object.entries({ dompurify: '3.4.17', fflate: '0.8.3' })) {
+for (const [name, minimum] of Object.entries({ dompurify: '3.5.0', fflate: '0.8.3' })) {
   test(`${name}: browser runtime lock avoids the disclosed vulnerable versions`, () => {
     const suffix = `node_modules/${name}`;
     const copies = Object.entries(frontendLock.packages).filter(

@@ -3427,8 +3427,6 @@
   .song-autoscroll-toggle { min-height: 44px; flex: 1; }
   .song-autoscroll-speed button { width: 44px; height: 44px; }
   .chart-reading-surface { max-height: none; }
-  .chart-reading-surface .chord-sheet .column-syllable-1 .chord { transform: translateY(-1.3em); }
-  .chart-reading-surface .chord-sheet .column-syllable-2 .chord { transform: translateY(-2.95em); }
 }
 
 @media (max-width: 350px) {

@@ -26,6 +26,7 @@ async function main() {
     const identity = await (await fetch(`${server.base}/api/build`)).json();
     assert.equal(identity.backendMatchesBuild, true, 'Build must match current server code');
     const password = randomBytes(16).toString('hex');
+    let ownerToken;
     for (const [username, role] of [
       ['fixture-owner', 'owner'],
       ['fixture-member', 'user'],
@@ -40,6 +41,7 @@ async function main() {
       const account = await response.json();
       assert.equal(account.role, role);
       if (role === 'owner') {
+        ownerToken = account.token;
         const config = await fetch(`${server.base}/api/admin/config`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${account.token}` },
@@ -144,7 +146,7 @@ async function main() {
     await owner.getByRole('button', { name: 'Save', exact: true }).click();
     await owner.waitForURL(/#song\/\d+$/);
     await owner.getByRole('heading', { name: 'Morning Test Song', exact: true }).waitFor();
-    for (const width of [320, 390, 1440]) {
+    for (const width of [320, 390, 768, 1440]) {
       await owner.setViewportSize({ width, height: 900 });
       const row = owner.locator('.chart-reading-surface .chord-sheet .row').filter({ hasText: 'Csus' });
       await row.waitFor();
@@ -175,7 +177,47 @@ async function main() {
         if (i) assert.ok(placements[i - 1].right <= p.x + 1, `Chord overlap at ${width}px`);
       }
     }
-    console.log('PASS: close chord changes share one baseline and stay on their lyric anchors (320/390/1440px).');
+
+    // Seed exact inline chords directly; the import path can normalize them.
+    const wrapFixture =
+      '{title: Wrap Geometry}\n{key: C}\n\nVerse\nAll the people here have seen a [G]rea[Cmaj7/E]son to sing today';
+    const created = await fetch(`${server.base}/api/songs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({ content: wrapFixture, visibility: 'private', format_detected: 'ChordPro' }),
+    });
+    assert.equal(created.status, 200);
+    const { id } = await created.json();
+    assert.ok(id);
+    await owner.goto(`${server.base}/#song/${id}`);
+    for (const width of [320, 390, 768, 1440]) {
+      await owner.setViewportSize({ width, height: 900 });
+      const splitWord = owner.locator('.chart-reading-surface .lyric-word').filter({ hasText: 'Cmaj7/E' });
+      const word = await splitWord.evaluate((element) =>
+        [...element.querySelectorAll('.column')].map((column) => {
+          const [chord, lyric] = column.children;
+          const r = chord.getBoundingClientRect();
+          const l = lyric.getBoundingClientRect();
+          return {
+            lyric: lyric.textContent,
+            x: r.x,
+            y: r.y,
+            right: r.right,
+            lyricX: l.x,
+            lyricY: l.y,
+            bottom: r.bottom,
+          };
+        }),
+      );
+      assert.deepEqual(
+        word.map((part) => part.lyric),
+        ['rea', 'son'],
+      );
+      assert.ok(Math.abs(word[0].y - word[1].y) <= 1 && Math.abs(word[0].lyricY - word[1].lyricY) <= 1);
+      assert.ok(word[0].right <= word[1].x + 1);
+      for (const part of word) assert.ok(Math.abs(part.x - part.lyricX) <= 1 && part.bottom <= part.lyricY + 1);
+    }
+    console.log('PASS: close chord changes share one baseline and split words stay together (320/390/768/1440px).');
 
     await owner.goto(`${server.base}/#song-requests`);
     await requested.getByRole('button', { name: 'Link a public chart' }).click();

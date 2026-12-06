@@ -138,6 +138,14 @@
   margin-right: 0;
 }
 
+/* An inline chord can divide a word into several columns. Keep them on the
+   same visual line with their own chord space and a shared top edge. */
+.chord-sheet .lyric-word {
+  display: inline-flex;
+  align-items: flex-start;
+  vertical-align: top;
+}
+
 /* Bar-notation / instrumental rows (Intro, Interlude, etc.) are a run of
    many small chord chips with only bar ("|") and hold-beat ("/") punctuation
    between them, no real lyric words — the default 1px column gap reads as
@@ -192,7 +200,6 @@
   padding-right: 0;
   margin-bottom: 3px;
 }
-
 
 .chart-reading-surface .chord-sheet .lyrics {
   font-family: var(--font-sans);

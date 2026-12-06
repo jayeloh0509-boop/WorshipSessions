@@ -838,9 +838,10 @@ class ResponsiveHtmlFormatter {
 
     const wrapAtBars = this.isInstrumentalLine(l);
     const barWrapState = { hasContent: false };
-    let content = l.items
-      .map((it) => this.renderItem(it as ChordSheetJS.ChordLyricsPair, wrapAtBars, barWrapState))
-      .join('');
+    const chunks = l.items.flatMap((it) =>
+      this.renderItem(it as ChordSheetJS.ChordLyricsPair, wrapAtBars, barWrapState),
+    );
+    let content = wrapAtBars ? chunks.map(({ html }) => html).join('') : this.groupLyricWords(chunks);
 
     // A wbr adds a safe break, but does not disable ordinary whitespace breaks.
     // Keep the rendered columns of each measure together so a hold slash cannot
@@ -855,6 +856,27 @@ class ResponsiveHtmlFormatter {
     }
     const rowClass = wrapAtBars ? 'row row-instrumental' : 'row';
     return `<div class="${rowClass}">${content}</div>`;
+  }
+
+  // The parser splits a word at each inline chord. Let the browser wrap between
+  // words, not between those syllables (which would strand a chord on the next line).
+  private groupLyricWords(chunks: { html: string; wordPart: boolean }[]): string {
+    const output: string[] = [];
+    let word: string[] = [];
+    const finishWord = () => {
+      if (word.length > 1) output.push(`<span class="lyric-word">${word.join('')}</span>`);
+      else if (word.length) output.push(word[0]);
+      word = [];
+    };
+    for (const { html, wordPart } of chunks) {
+      if (wordPart) word.push(html);
+      else {
+        finishWord();
+        output.push(html);
+      }
+    }
+    finishWord();
+    return output.join('');
   }
 
   // A bar-notation/instrumental line (Intro, Interlude, etc.) renders as a
@@ -891,7 +913,7 @@ class ResponsiveHtmlFormatter {
     it: ChordSheetJS.ChordLyricsPair,
     wrapAtBars: boolean,
     barWrapState: { hasContent: boolean },
-  ): string {
+  ): { html: string; wordPart: boolean }[] {
     const lyrics = it.lyrics || '';
 
     // No lyrics, or whitespace-only lyrics (chord-only rows like intros and
@@ -901,7 +923,12 @@ class ResponsiveHtmlFormatter {
     if (!lyrics.trim()) {
       const chord = it.chords || '';
       if (wrapAtBars && chord.trim()) barWrapState.hasContent = true;
-      return `<span class="column"><span class="chord">${escHtml(chord)}</span><span class="lyrics"></span></span>`;
+      return [
+        {
+          html: `<span class="column"><span class="chord">${escHtml(chord)}</span><span class="lyrics"></span></span>`,
+          wordPart: false,
+        },
+      ];
     }
 
     // Split lyrics by whitespace chunks. We treat any sequence of spaces as one unit
@@ -909,41 +936,39 @@ class ResponsiveHtmlFormatter {
     const chunks = lyrics.split(/(\s+)/).filter((chunk: string) => chunk !== '');
     let chordPlaced = false;
 
-    return chunks
-      .map((chunk: string) => {
-        const isSpace = /\s+/.test(chunk);
+    return chunks.map((chunk: string) => {
+      const isSpace = /\s+/.test(chunk);
 
-        // If we've already placed the chord for this item, and this is a space,
-        // output it as raw text. To prevent ugly wrapping between multiple spaces,
-        // we ensure this raw text chunk is an unbreakable unit.
-        if (isSpace && chordPlaced) {
-          return escHtml(chunk);
-        }
+      // If we've already placed the chord for this item, and this is a space,
+      // output it as raw text. To prevent ugly wrapping between multiple spaces,
+      // we ensure this raw text chunk is an unbreakable unit.
+      if (isSpace && chordPlaced) {
+        return { html: escHtml(chunk), wordPart: false };
+      }
 
-        // If we haven't placed the chord yet, or if it's a word, wrap in a column.
-        // The chord is only attached to the VERY FIRST chunk (word or space).
-        const rawChord = chordPlaced ? '' : it.chords || '';
-        const currentChord = rawChord;
-        chordPlaced = true;
+      // If we haven't placed the chord yet, or if it's a word, wrap in a column.
+      // The chord is only attached to the VERY FIRST chunk (word or space).
+      const rawChord = chordPlaced ? '' : it.chords || '';
+      const currentChord = rawChord;
+      chordPlaced = true;
 
-        // A column with no chord of its own whose lyric text is pure bar
-        // punctuation ("|", "/", "///", "N.C.", ...) is layout marking, not
-        // a word — mark it so row-instrumental spacing (see chord-sheet.css)
-        // can keep it tight against its neighbor instead of giving it the
-        // same generous gap as an actual chord chip.
-        const isPunctColumn = !currentChord && (BAR_PUNCTUATION_RE.test(chunk) || SEPARATOR_TOKEN_RE.test(chunk));
-        const hasBarBoundary = chunk.includes('|');
-        const isBarColumn = !currentChord && BAR_PUNCTUATION_RE.test(chunk) && hasBarBoundary;
-        const breakAfterBar = wrapAtBars && hasBarBoundary && (barWrapState.hasContent || Boolean(currentChord));
-        if (wrapAtBars && (currentChord || (!hasBarBoundary && chunk.trim()))) barWrapState.hasContent = true;
-        const columnClass = isPunctColumn ? 'column column-punct' : 'column';
-        const barAttribute = isBarColumn ? ' data-bar="true"' : '';
+      // A column with no chord of its own whose lyric text is pure bar
+      // punctuation ("|", "/", "///", "N.C.", ...) is layout marking, not
+      // a word — mark it so row-instrumental spacing (see chord-sheet.css)
+      // can keep it tight against its neighbor instead of giving it the
+      // same generous gap as an actual chord chip.
+      const isPunctColumn = !currentChord && (BAR_PUNCTUATION_RE.test(chunk) || SEPARATOR_TOKEN_RE.test(chunk));
+      const hasBarBoundary = chunk.includes('|');
+      const isBarColumn = !currentChord && BAR_PUNCTUATION_RE.test(chunk) && hasBarBoundary;
+      const breakAfterBar = wrapAtBars && hasBarBoundary && (barWrapState.hasContent || Boolean(currentChord));
+      if (wrapAtBars && (currentChord || (!hasBarBoundary && chunk.trim()))) barWrapState.hasContent = true;
+      const columnClass = isPunctColumn ? 'column column-punct' : 'column';
+      const barAttribute = isBarColumn ? ' data-bar="true"' : '';
 
-        const lyricText = escHtml(chunk);
-        const column = `<span class="${columnClass}"${barAttribute}><span class="chord">${escHtml(currentChord)}</span><span class="lyrics">${lyricText}</span></span>`;
-        return `${column}${breakAfterBar ? '<wbr class="bar-wrap-opportunity">' : ''}`;
-      })
-      .join('');
+      const lyricText = escHtml(chunk);
+      const column = `<span class="${columnClass}"${barAttribute}><span class="chord">${escHtml(currentChord)}</span><span class="lyrics">${lyricText}</span></span>`;
+      return { html: `${column}${breakAfterBar ? '<wbr class="bar-wrap-opportunity">' : ''}`, wordPart: !isSpace };
+    });
   }
 }
 

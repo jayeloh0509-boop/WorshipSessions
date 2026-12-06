@@ -299,6 +299,11 @@ Verse 1
     ]);
     expect(root.querySelector('.column-syllable')).toBeNull();
     expect(
+      [...root.querySelectorAll('.lyric-word')].map((word) =>
+        [...word.querySelectorAll('.lyrics')].map((lyric) => lyric.textContent).join(''),
+      ),
+    ).toEqual(['faithfulness', 'again']);
+    expect(
       columns
         .slice(0, 3)
         .map((column) => column.querySelector('.lyrics')?.textContent)
