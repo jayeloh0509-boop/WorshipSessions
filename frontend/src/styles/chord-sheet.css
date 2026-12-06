@@ -138,6 +138,10 @@
   margin-right: 0;
 }
 
+.chord-sheet .column-lyric-width > .chord {
+  contain: inline-size;
+}
+
 /* An inline chord can divide a word into several columns. Keep them on the
    same visual line with their own chord space and a shared top edge. */
 .chord-sheet .lyric-word {

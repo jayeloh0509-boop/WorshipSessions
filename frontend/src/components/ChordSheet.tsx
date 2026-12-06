@@ -30,9 +30,21 @@ export function ChordSheet({
     if (!root) return;
     const layout = () => layoutDenseChordWords(root);
     layout();
+    let width = root.getBoundingClientRect().width;
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            const next = root.getBoundingClientRect().width;
+            if (next === width) return;
+            width = next;
+            layout();
+          });
+    observer?.observe(root);
     window.addEventListener('resize', layout);
     document.fonts?.addEventListener('loadingdone', layout);
     return () => {
+      observer?.disconnect();
       window.removeEventListener('resize', layout);
       document.fonts?.removeEventListener('loadingdone', layout);
     };

@@ -180,7 +180,7 @@ async function main() {
 
     // Seed exact inline chords directly; the import path can normalize them.
     const wrapFixture =
-      '{title: Wrap Geometry}\n{key: C}\n\nVerse\nAll the people here have seen a [G]rea[Cmaj7/E]son to sing today\nWe sing Yo[Cmaj7/E]u\nWe sing Yo[D]u [Cmaj7/E]Y[A]o[E]u';
+      '{title: Wrap Geometry}\n{key: C}\n\nVerse\nAll the people here have seen a [G]rea[Cmaj7/E]son to sing today\nWe sing Yo[Cmaj7/E]u\nWe sing Yo[D]u [Cmaj7/E]Y[A]o[E]u\nWe [Cmaj7/E]go home\nWe [Cmaj7/E]go [F#m7/C#]back';
     const created = await fetch(`${server.base}/api/songs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
@@ -260,6 +260,33 @@ async function main() {
         assert.ok(Math.abs(prev.label.top - cur.label.top) <= 1 && prev.label.right <= cur.label.left + 1);
         assert.ok(Math.abs(guide.start - cur.label.left) <= 1 && Math.abs(guide.anchor - cur.glyphs.left) <= 1);
         assert.ok(guide.top >= cur.label.bottom - 1 && guide.bottom <= cur.glyphs.top + 1);
+      }
+      for (const [ending, canCompact] of [
+        ['home', true],
+        ['back', false],
+      ]) {
+        const metrics = await owner
+          .locator('.chart-reading-surface .row')
+          .filter({ hasText: new RegExp(`go.*${ending}`) })
+          .evaluate((row) => {
+            const [first, next] = [...row.querySelectorAll('.lyrics')].slice(-2);
+            const range = document.createRange();
+            const rect = (node) => {
+              range.selectNodeContents(node);
+              return range.getBoundingClientRect();
+            };
+            const lyric = rect(first),
+              nextLyric = rect(next),
+              label = rect(first.previousElementSibling);
+            return {
+              extra: nextLyric.left - lyric.right - rect(first.parentElement.nextSibling).width,
+              overlap: label.right - rect(next.previousElementSibling).left,
+              anchors: [label.left - lyric.left, rect(next.previousElementSibling).left - nextLyric.left],
+            };
+          });
+        assert.ok(Math.abs(metrics.anchors[0]) <= 1, `Chord moved off the lyric at ${width}px`);
+        if (canCompact) assert.ok(Math.abs(metrics.extra) <= 1, `Between-word gap at ${width}px: ${metrics.extra}`);
+        else assert.ok(metrics.overlap <= 1 && Math.abs(metrics.anchors[1]) <= 1, `Crowded chords at ${width}px`);
       }
     }
     console.log('PASS: close chord changes share one baseline and split words stay together (320/390/768/1440px).');
