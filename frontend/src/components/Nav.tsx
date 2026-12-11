@@ -107,7 +107,7 @@ export function Nav({ view, navigate }: NavProps) {
   // Use the actual HTML entities from original: ☼ (9788) for dark, ☾ (9790) for light
   const themeIconHtml = theme === 'light' ? '&#9790;' : '&#9788;';
 
-  const songsActive = view === 'browse' ? ' active' : '';
+  const songsActive = view === 'browse' || view === 'my-songs' ? ' active' : '';
   const setlistActive = ['setlists', 'setlist-edit', 'setlist-play', 'public-setlists'].includes(view) ? ' active' : '';
 
   // Tools row + disclosure toggle are sibling buttons (never nested interactive
@@ -228,15 +228,6 @@ export function Nav({ view, navigate }: NavProps) {
                 >
                   Setlists
                 </button>
-                {user && (
-                  <button
-                    className={`nav-drawer-item${view === 'my-songs' ? ' active' : ''}`}
-                    aria-current={view === 'my-songs' ? 'page' : undefined}
-                    onClick={() => go('my-songs')}
-                  >
-                    My Songs
-                  </button>
-                )}
                 {user && (
                   <button
                     className={`nav-drawer-item${view === 'song-requests' ? ' active' : ''}`}

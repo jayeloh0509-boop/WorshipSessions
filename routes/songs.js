@@ -15,6 +15,7 @@ const { makeUniqueNamer } = require('../lib/exportFilename');
 const Song = require('../lib/models/song');
 const User = require('../lib/models/user');
 const { searchPublicCatalog, getPopularSongs, getPublicChart } = require('../lib/publicCatalog');
+const { listPopularSongs, listSuggestedSongs } = require('../lib/songDiscovery');
 const { importPdfBuffer } = require('../lib/pdfImport');
 const { importWorshipTogetherPdf } = require('../lib/worshipTogetherImport');
 const { importFileWithVision, importPdfWithVision } = require('../lib/aiChartImport');
@@ -96,6 +97,16 @@ function createSongsRouter({ withSkipGlobal, exportLimiter }) {
     const userId = req.user ? req.user.id : 0;
     const { page: pageNum, limit: limitNum } = parsePaginationParams(page, limit);
     res.json(Song.listPublic({ q, language, userId, page: pageNum, limit: limitNum }));
+  });
+
+  router.get('/songs/popular', requireAuth, (_req, res) => {
+    res.json({ songs: listPopularSongs() });
+  });
+
+  router.get('/songs/:id/suggestions', requireAuth, (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid song ID' });
+    res.json({ songs: listSuggestedSongs(id) });
   });
 
   router.get('/songs/public-catalog/search', requireAuth, requireAdmin, async (req, res, next) => {

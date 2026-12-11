@@ -31,6 +31,7 @@ export interface SongListItem {
   username: string;
   youtube_url?: string | null;
   version_count?: number;
+  setlistCount?: number;
 }
 
 export interface Correction {

@@ -8,6 +8,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Pagination } from '../components/Pagination';
 import type { SongListItem } from '../types';
 import { getSessionItem, setSessionItem, getStoredUser } from '../lib/storage';
+import { readSongActivity, recordSongOpened, writeSongActivity } from '../lib/songActivity';
 import { LANGUAGES } from '../lib/languages';
 import { isAdminRole } from '../lib/chords';
 import '../styles/library-rehearsal.css';
@@ -151,22 +152,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
   const canAddSongs = !!storedUser && isAdminRole(storedUser.role);
   const requestLabel = 'Request a song';
   const addSong = () => navigate(canAddSongs ? 'song-edit' : 'song-requests');
-  const [favorites, setFavorites] = useState<number[]>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(`cv_favorites:${userScope}`) || '[]');
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-  const recentSongIds = (() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(`cv_recent_songs:${userScope}`) || '[]');
-      return Array.isArray(parsed) ? (parsed as number[]) : [];
-    } catch {
-      return [];
-    }
-  })();
+  const [favorites, setFavorites] = useState(() => readSongActivity('favorites', userScope));
+  const recentSongIds = readSongActivity('recent_songs', userScope);
   const filteredSongs = songs.filter((song) => {
     if (libraryFilter === 'favorites') return favorites.includes(song.id);
     if (libraryFilter === 'recent') return recentSongIds.includes(song.id);
@@ -187,20 +174,10 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
       setSessionItem('cv_mysongs_page', '1');
     }
     if (libraryFilter === 'favorites') setResultsRevision((revision) => revision + 1);
-    try {
-      localStorage.setItem(`cv_favorites:${userScope}`, JSON.stringify(next));
-    } catch {
-      /* best effort */
-    }
+    writeSongActivity('favorites', userScope, next);
   };
   const openSong = (id: number) => {
-    try {
-      const key = `cv_recent_songs:${userScope}`;
-      const previous = JSON.parse(localStorage.getItem(key) || '[]') as number[];
-      localStorage.setItem(key, JSON.stringify([id, ...previous.filter((value) => value !== id)].slice(0, 12)));
-    } catch {
-      /* best effort */
-    }
+    recordSongOpened(userScope, id);
     navigate('song-view', { id: String(id) });
   };
 
@@ -271,11 +248,11 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
       >
         <header className="clean-library-header">
           <div>
-            <div className="clean-library-eyebrow studio-eyebrow">YOUR COLLECTION</div>
+            <div className="clean-library-eyebrow studio-eyebrow">CHART MANAGEMENT</div>
             <h1 id="clean-library-title" className="clean-library-title">
-              {t('songs.mySongs')}
+              {t('songs.manageCharts', 'Manage charts')}
             </h1>
-            <p className="studio-subtitle">Your charts, ready for the next session.</p>
+            <p className="studio-subtitle">Edit and check the charts you own.</p>
           </div>
           <div className="clean-library-actions">
             <button
@@ -460,7 +437,7 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
   return (
     <>
       <div className="view-header">
-        <h2 className="view-title">{t('songs.mySongs')}</h2>
+        <h2 className="view-title">{t('songs.manageCharts', 'Manage charts')}</h2>
       </div>
       <div className="search-row">
         <div className="search-input-wrapper">

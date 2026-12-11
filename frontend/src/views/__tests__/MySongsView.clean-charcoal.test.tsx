@@ -18,7 +18,7 @@ const mockApiCall = vi.fn();
 const mockToast = vi.fn();
 const mockUser = { id: 1, username: 'testuser', role: 'owner' };
 const translations: Record<string, string> = {
-  'songs.mySongs': 'My Songs',
+  'songs.manageCharts': 'Manage charts',
   'songs.searchPlaceholder': 'Search title or artist...',
   'songs.search': 'Search',
   'songs.newSong': 'New Song',
@@ -81,8 +81,8 @@ describe('MySongsView premium library layout', () => {
 
   it('keeps a single Studio heading hierarchy and exposes collection metadata', async () => {
     render(<MySongsView navigate={navigate} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'My Songs' })).toBeInTheDocument();
-    expect(screen.getByText('YOUR COLLECTION')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Manage charts' })).toBeInTheDocument();
+    expect(screen.getByText('CHART MANAGEMENT')).toBeInTheDocument();
   });
 
   it('keeps the long title scannable and exposes add, edit, chart, and metadata locations', async () => {

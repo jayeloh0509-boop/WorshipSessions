@@ -14,6 +14,8 @@ import { ChordSheet } from '../components/ChordSheet';
 import { Toolbar } from '../components/Toolbar';
 import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
+import { SuggestedSongs } from '../components/SuggestedSongs';
+import { recordSongOpened } from '../lib/songActivity';
 import { MusicianTools } from '../components/MusicianTools';
 import { renderChordPro, songHasKey, autoFit, isSectionLabel, getKeyShortcut } from '../lib/chords';
 import { extractChordNames, simplifyChordPro } from '../lib/musician-tools';
@@ -557,6 +559,13 @@ export function SongView({ songId, navigate }: SongViewProps) {
             </a>
           )}
         </div>
+      )}
+
+      {user && song.id === songId && song.visibility === 'public' && song.status === 'active' && (
+        <SuggestedSongs key={songId} songId={songId} onOpen={(id) => {
+          recordSongOpened(String(user.id), id);
+          navigate('song-view', { id: String(id) });
+        }} />
       )}
 
       {/* Corrections section */}

@@ -194,7 +194,8 @@ describe('Nav drawer', () => {
     mockAuth.user = { id: 1, username: 'member', role: 'user' };
     render(<Nav view="browse" navigate={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
-    expect(screen.getByRole('button', { name: 'My Songs' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'My Songs' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'My song requests' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull();
   });
@@ -206,6 +207,7 @@ describe('Nav drawer', () => {
     render(<Nav view="browse" navigate={navigate} />);
     await userEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
     expect(screen.getByRole('button', { name: 'Admin' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'My Songs' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(navigate).toHaveBeenCalledWith('settings');
   });

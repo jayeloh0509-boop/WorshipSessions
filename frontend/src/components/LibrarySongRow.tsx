@@ -17,7 +17,8 @@ export function LibrarySongRow({ song, onOpen, onEdit, isFavorite = false, onTog
         <span className="clean-library-song-title">{song.title}</span>
         <span className="clean-library-song-artist">{song.artist || 'Unknown artist'}</span>
         <span className="studio-song-details">
-          {[song.bpm ? `${song.bpm} BPM` : null, song.language?.toUpperCase(), tags,
+          {[song.setlistCount ? `${song.setlistCount} public ${song.setlistCount === 1 ? 'setlist' : 'setlists'}` : null,
+            song.bpm ? `${song.bpm} BPM` : null, song.language?.toUpperCase(), tags,
             song.version_count && song.version_count > 1 ? `${song.version_count} versions` : null,
             song.visibility === 'private' ? 'Private' : null]
             .filter(Boolean)

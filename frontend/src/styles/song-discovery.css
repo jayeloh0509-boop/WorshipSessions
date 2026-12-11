@@ -1,0 +1,65 @@
+.studio-library.studio-browse .shared-library-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.studio-library.studio-browse .shared-library-tabs .clean-library-tab.active {
+  background: var(--sl-chip);
+  box-shadow: inset 0 -2px var(--sl-accent);
+}
+
+.suggested-songs {
+  margin-block: 24px 12px;
+  padding-block-start: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.suggested-songs h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.suggested-songs ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggested-song {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.suggested-song:hover {
+  background: var(--surface2);
+}
+
+.suggested-song:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.suggested-song strong,
+.suggested-song small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.suggested-song-key {
+  flex: none;
+  font-size: 0.85em;
+}
