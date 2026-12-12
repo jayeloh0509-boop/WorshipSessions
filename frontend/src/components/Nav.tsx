@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { SignatureQuickSearch } from './SignatureQuickSearch';
+import { recordSongOpened } from '../lib/songActivity';
 import logoSvg from '../assets/logo.svg?raw';
 
 interface NavProps {
@@ -152,6 +154,14 @@ export function Nav({ view, navigate }: NavProps) {
       <button type="button" className="nav-brand" onClick={() => navigate('browse')} aria-label="WorshipSessions home">
         <span className="nav-logo" dangerouslySetInnerHTML={{ __html: logoSvg }} /> WorshipSessions
       </button>
+      {user && ['browse', 'my-songs', 'song-view'].includes(view) && !(!desktop && open) && (
+        <SignatureQuickSearch
+          onSelect={(id) => {
+            if (user) recordSongOpened(String(user.id), id);
+            navigate('song-view', { id: String(id) });
+          }}
+        />
+      )}
       <button
         ref={triggerRef}
         className="nav-btn nav-icon nav-drawer-trigger"

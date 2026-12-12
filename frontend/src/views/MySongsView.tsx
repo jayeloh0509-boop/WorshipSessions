@@ -4,16 +4,16 @@ import { useI18n } from '../context/I18nContext';
 import { useToast } from '../context/ToastContext';
 import { SongCard } from '../components/SongCard';
 import { LibrarySongRow } from '../components/LibrarySongRow';
+import { CatalogFeedback, CatalogLanguage, CatalogSearch } from '../components/SongCatalogControls';
 import { EmptyState } from '../components/EmptyState';
 import { Pagination } from '../components/Pagination';
 import type { SongListItem } from '../types';
 import { getSessionItem, setSessionItem, getStoredUser } from '../lib/storage';
 import { readSongActivity, recordSongOpened, writeSongActivity } from '../lib/songActivity';
-import { LANGUAGES } from '../lib/languages';
 import { isAdminRole } from '../lib/chords';
 import '../styles/library-rehearsal.css';
-import '../styles/song-library-preview.css';
-import '../styles/song-library-premium.css';
+import '../styles/signature-catalog.css';
+import '../styles/signature-system.css';
 
 interface MySongsViewProps {
   navigate: (view: string, params?: Record<string, string>) => void;
@@ -48,6 +48,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [requestStatus, setRequestStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const lastRequest = useRef<[string, string, number]>(['', '', 1]);
   const [page, setPage] = useState(() => {
     const saved = getSessionItem('cv_mysongs_page');
     return saved ? parseInt(saved, 10) : 1;
@@ -63,6 +65,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
   const load = useCallback(
     async (q = '', language = '', targetPage = 1) => {
       const requestId = ++loadSequence.current;
+      lastRequest.current = [q, language, targetPage];
+      setRequestStatus('loading');
       const pageSize = collectionMode ? PREVIEW_FETCH_LIMIT : PREVIEW_PAGE_SIZE;
       const buildUrl = (requestPage: number) => {
         const params: string[] = [];
@@ -97,12 +101,15 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
         setPage(resolvedPage);
         setTotalPages(firstPage.totalPages);
         setLoaded(true);
+        setRequestStatus('ready');
         setResultsRevision((revision) => revision + 1);
         setSessionItem('cv_mysongs_query', q);
         setSessionItem('cv_mysongs_page', String(resolvedPage));
         if (usesLibraryPresentation) setSessionItem('cv_mysongs_preview_language', language);
       } catch (error) {
-        if (requestId === loadSequence.current) toast((error as Error).message, 'error');
+        if (requestId !== loadSequence.current) return;
+        setRequestStatus('error');
+        toast((error as Error).message, 'error');
       }
     },
     [api, toast, collectionMode, usesLibraryPresentation],
@@ -181,7 +188,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
     navigate('song-view', { id: String(id) });
   };
 
-  const selectLibraryFilter = (filter: 'all' | 'favorites' | 'recent') => {
+  const tabs = ['all', 'favorites', 'recent'] as const;
+  const selectLibraryFilter = (filter: (typeof tabs)[number]) => {
     if (libraryFilter === filter) return;
     setLibraryFilter(filter);
     setPage(1);
@@ -189,29 +197,12 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
     setResultsRevision((revision) => revision + 1);
   };
 
-  const filterPanel = (
-    <div id="clean-library-filters" className="clean-library-filter-panel" role="region" aria-label="Song filters">
-      <label htmlFor="clean-library-language">Language</label>
-      <select
-        id="clean-library-language"
-        value={languageFilter}
-        disabled={!filtersOpen}
-        onChange={(event) => {
-          const nextLanguage = event.target.value;
-          setLanguageFilter(nextLanguage);
-          setPage(1);
-          load(query, nextLanguage, 1);
-        }}
-      >
-        <option value="">All languages</option>
-        {LANGUAGES.map((language) => (
-          <option key={language.code} value={language.code}>
-            {language.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  const clearFilters = () => {
+    setQuery('');
+    setLanguageFilter('');
+    setPage(1);
+    load('', '', 1);
+  };
 
   if (compactPreview || isPremiumLayout) {
     // The active tab decides the empty state: a Favorites/Recently view is empty for
@@ -241,170 +232,146 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
                 ? 'No songs match this language filter.'
                 : t('songs.noSongs');
 
+    const emptyAction =
+      query.trim() || languageFilter
+        ? { label: 'Clear filters', onClick: clearFilters }
+        : libraryFilter === 'all'
+          ? { label: canAddSongs ? t('songs.addFirst') : requestLabel, onClick: addSong }
+          : undefined;
+
     return (
-      <section
-        className={`studio-library studio-my-songs song-library-clean-preview${previewVariant === 'premium' ? ' song-library-premium-preview' : ''}`}
-        aria-labelledby="clean-library-title"
-      >
-        <header className="clean-library-header">
+      <section className="sig-catalog-page" aria-labelledby="my-songs-title">
+        <header className="sig-catalog-heading">
           <div>
-            <div className="clean-library-eyebrow studio-eyebrow">CHART MANAGEMENT</div>
-            <h1 id="clean-library-title" className="clean-library-title">
-              {t('songs.manageCharts', 'Manage charts')}
-            </h1>
-            <p className="studio-subtitle">Edit and check the charts you own.</p>
+            <h1 id="my-songs-title">{t('songs.manageCharts', 'Manage charts')}</h1>
+            <p>Edit and check the charts you own.</p>
           </div>
-          <div className="clean-library-actions">
+          <div className="sig-catalog-actions">
             <button
               type="button"
-              className="clean-library-scan"
+              className="sig-button"
               aria-label={healthBusy ? 'Scanning library' : 'Scan library'}
               title={healthBusy ? 'Scanning library' : 'Scan library health'}
               onClick={scanLibrary}
               disabled={healthBusy}
             >
-              <span className="clean-library-scan-icon" aria-hidden="true">↻</span>
-              <span className="clean-library-scan-label">{healthBusy ? 'Scanning…' : 'Scan library'}</span>
+              <span aria-hidden="true">↻</span> {healthBusy ? 'Scanning…' : 'Scan library'}
             </button>
             <button
               type="button"
-              className="clean-library-add"
+              className="sig-button sig-button--primary"
               aria-label={canAddSongs ? 'New Song' : requestLabel}
               onClick={addSong}
             >
-              <span className="clean-library-add-icon" aria-hidden="true">
-                +
-              </span>
+              <span aria-hidden="true">+</span>{' '}
               {canAddSongs ? t('songs.newSong').replace(/^\s*\+\s*/, '') : requestLabel}
             </button>
           </div>
         </header>
-
-        <form
-          className="clean-library-search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            doSearch();
-          }}
-        >
-          <div className="clean-library-search-input">
-            <input
-              type="search"
-              aria-label="Search songs by title or artist"
+        <div className="sig-surface sig-catalog">
+          <div className="sig-catalog-tools">
+            <CatalogSearch
               placeholder={t('songs.searchPlaceholder')}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
+              query={query}
+              language={languageFilter}
+              filterId="my-songs-filters"
+              filtersOpen={filtersOpen}
+              onQueryChange={(value) => {
+                setQuery(value);
                 setPage(1);
                 setSessionItem('cv_mysongs_page', '1');
               }}
+              onSearch={doSearch}
+              onClear={handleClear}
+              onToggleFilters={() => setFiltersOpen((open) => !open)}
             />
-            {query && (
-              <button type="button" className="clean-library-clear" aria-label="Clear search" onClick={handleClear}>
-                ×
-              </button>
-            )}
+            <div className="sig-segments" role="tablist" aria-label="Song library views">
+              {tabs.map((filter, index) => (
+                <button
+                  key={filter}
+                  id={`my-songs-tab-${filter}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryFilter === filter}
+                  aria-controls="my-songs-results"
+                  tabIndex={libraryFilter === filter ? 0 : -1}
+                  className="sig-segment"
+                  onKeyDown={(event) => {
+                    const target =
+                      event.key === 'ArrowRight'
+                        ? (index + 1) % tabs.length
+                        : event.key === 'ArrowLeft'
+                          ? (index + tabs.length - 1) % tabs.length
+                          : event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                              ? tabs.length - 1
+                              : -1;
+                    if (target < 0) return;
+                    event.preventDefault();
+                    event.currentTarget.parentElement?.querySelectorAll('button')[target]?.focus();
+                  }}
+                  onClick={() => selectLibraryFilter(filter)}
+                >
+                  {filter === 'all' ? 'All songs' : filter === 'favorites' ? 'Favorites' : 'Recently played'}
+                </button>
+              ))}
+            </div>
           </div>
-          <button type="submit" className="clean-library-search-submit" aria-label="Search songs" title="Search songs">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="10.8" cy="10.8" r="6.3" />
-              <path d="m15.5 15.5 4.2 4.2" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`clean-library-filter-toggle${filtersOpen || languageFilter ? ' active' : ''}`}
-            aria-label="Filter songs"
-            aria-expanded={filtersOpen}
-            aria-controls="clean-library-filters"
-            title="Filter songs by language"
-            onClick={() => setFiltersOpen((open) => !open)}
+          <CatalogLanguage
+            id="my-songs-filters"
+            open={filtersOpen}
+            language={languageFilter}
+            onChange={(language) => {
+              setLanguageFilter(language);
+              setPage(1);
+              load(query, language, 1);
+            }}
+          />
+          <div className="sig-catalog-count">
+            <span aria-hidden="true">Title / Artist</span>
+            <span aria-live="polite">{loaded && requestStatus !== 'error' ? `${visibleSongs.length} shown` : ''}</span>
+          </div>
+          <section
+            id="my-songs-results"
+            className="sig-focus"
+            role="tabpanel"
+            aria-labelledby={`my-songs-tab-${libraryFilter}`}
+            tabIndex={0}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-            </svg>
-          </button>
-        </form>
-
-        {previewVariant === 'premium' ? (
-          <div className={`clean-library-filter-shell${filtersOpen ? ' open' : ''}`} aria-hidden={!filtersOpen}>
-            {filterPanel}
-          </div>
-        ) : filtersOpen ? (
-          filterPanel
-        ) : null}
-
-        <div
-          className="clean-library-tabs"
-          role="tablist"
-          aria-label="Song library views"
-          data-active-tab={libraryFilter}
-        >
-          {(['all', 'favorites', 'recent'] as const).map((filter) => (
-            <button
-              key={filter}
-              id={`clean-library-tab-${filter}`}
-              type="button"
-              role="tab"
-              aria-selected={libraryFilter === filter}
-              aria-controls="clean-library-results"
-              className={`clean-library-tab${libraryFilter === filter ? ' active' : ''}`}
-              onClick={() => selectLibraryFilter(filter)}
-            >
-              {filter === 'all' ? 'All songs' : filter === 'favorites' ? '★ Favorites' : 'Recently played'}
-            </button>
-          ))}
-          <span className="clean-library-tab-indicator" aria-hidden="true" />
-        </div>
-
-        <div className="clean-library-count" aria-live="polite">
-          {visibleSongs.length} shown
-        </div>
-
-        <section
-          key={resultsRevision}
-          id="clean-library-results"
-          className="clean-library-results"
-          role="tabpanel"
-          aria-labelledby={`clean-library-tab-${libraryFilter}`}
-          tabIndex={0}
-        >
-          <div className="clean-library-rows" role="list">
-            {loaded && visibleSongs.length === 0 ? (
-              <div className="clean-library-empty" role="status">
-                <span className="clean-library-empty-icon" aria-hidden="true">
-                  ⌕
-                </span>
-                <p>{emptyText}</p>
-                {!query.trim() && !languageFilter && libraryFilter === 'all' && (
-                  <button type="button" className="clean-library-empty-action" onClick={addSong}>
-                    {canAddSongs ? t('songs.addFirst') : requestLabel}
-                  </button>
-                )}
-              </div>
-            ) : !loaded ? (
-              <div className="clean-library-loading" role="status">
-                Loading songs…
-              </div>
+            {requestStatus === 'error' ? (
+              <CatalogFeedback
+                state="error"
+                message="Couldn’t load songs."
+                action={{ label: 'Try again', onClick: () => void load(...lastRequest.current) }}
+              />
+            ) : !loaded || (requestStatus === 'loading' && visibleSongs.length === 0) ? (
+              <CatalogFeedback state="loading" message="Loading songs…" />
+            ) : visibleSongs.length === 0 ? (
+              <CatalogFeedback state="empty" message={emptyText} action={emptyAction} />
             ) : (
-              visibleSongs.map((song) => {
-                const isFavorite = favorites.includes(song.id);
-                return (
+              <div key={resultsRevision} role="list" aria-label="Your songs" aria-busy={requestStatus === 'loading'}>
+                {visibleSongs.map((song) => (
                   <LibrarySongRow
                     key={song.id}
                     song={song}
                     onOpen={() => openSong(song.id)}
                     onEdit={() => navigate('song-edit', { id: String(song.id) })}
-                    isFavorite={isFavorite}
+                    isFavorite={favorites.includes(song.id)}
                     onToggleFavorite={() => toggleFavorite(song.id)}
                   />
-                );
-              })
+                ))}
+              </div>
             )}
-          </div>
-        </section>
+          </section>
+          {loaded && requestStatus !== 'error' && totalPagesForView > 1 && (
+            <div className="sig-catalog-pagination">
+              <Pagination page={page} totalPages={totalPagesForView} onPageChange={handlePageChange} />
+            </div>
+          )}
+        </div>
         {health && (
-          <div className="clean-library-health" data-testid="library-health">
+          <div className="sig-surface sig-catalog-health" data-testid="library-health">
             <h3>Library health</h3>
             <p>
               {health.filter((song) => song.review.status === 'verified').length} with no structural warnings ·{' '}
@@ -415,7 +382,8 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
               .map((song) => (
                 <button
                   key={song.id}
-                  className="clean-library-health-row"
+                  type="button"
+                  className="sig-button sig-catalog-health-row"
                   onClick={() => navigate('song-edit', { id: String(song.id) })}
                   title="Open chart editor for review"
                 >
@@ -423,11 +391,6 @@ export function MySongsView({ navigate, compactPreview = false, previewVariant =
                   <span>{song.review.warnings.map((warning) => warning.message).join(' ')}</span>
                 </button>
               ))}
-          </div>
-        )}
-        {totalPagesForView > 1 && (
-          <div className="clean-library-pagination">
-            <Pagination page={page} totalPages={totalPagesForView} onPageChange={handlePageChange} />
           </div>
         )}
       </section>

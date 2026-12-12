@@ -1,0 +1,326 @@
+/* Signature Studio D2 — shared tokens and primitives.
+   ThemeContext still owns the root data-theme attribute. This file supplies
+   the D2 palette, the type/shape scale, and the reusable control primitives
+   (.sig-*) used by the library, the quick search dialog, and the reader.
+   One token family: --sig-* (see docs/signature-rollout.md). */
+
+:root {
+  /* -- D2 palette: graphite music stand, tinted booth, satin brass -------- */
+  --sig-bg: #0d1718;
+  --sig-nav: #102123;
+  --sig-desk: #17282a;
+  --sig-panel: #1a2829;
+  --sig-field: #18282a;
+  --sig-surface: #1b2020;
+  --sig-ink: #f7f2e8;
+  --sig-muted: #a9bdb8;
+  --sig-line: #34484a;
+  --sig-accent: #f2c88e;
+  --sig-accent-ink: #202e2d;
+  --sig-wash: #263b3b;
+  --sig-hover: #263b3b;
+  --sig-danger: #ffada4;
+  --sig-success: #8fd3b4;
+
+  /* -- Type and shape ----------------------------------------------------- */
+  --sig-font-sans: 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --sig-font-display: Georgia, 'Times New Roman', serif;
+  --sig-radius-control: 9px;
+  --sig-radius-row: 12px;
+  --sig-radius-panel: 18px;
+  --sig-control: 44px;
+  --sig-duration: 160ms;
+  --sig-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --sig-sheen: inset 0 1px rgb(255 255 255 / 7%);
+  --sig-shadow: 0 12px 25px rgb(0 0 0 / 8%), var(--sig-sheen);
+}
+
+:root[data-theme='light'] {
+  --sig-bg: #e9ede6;
+  --sig-nav: #deebe5;
+  --sig-desk: #f8faf5;
+  --sig-panel: #f7f8f1;
+  --sig-field: #edf2eb;
+  --sig-surface: #fdfcf7;
+  --sig-ink: #202e2d;
+  --sig-muted: #4d625e;
+  --sig-line: #c1cec5;
+  --sig-accent: #74502d;
+  --sig-accent-ink: #fdfcf7;
+  --sig-wash: #dcebe1;
+  --sig-hover: #dcebe1;
+  --sig-danger: #9a2c24;
+  --sig-success: #2f6d52;
+}
+
+/* -- Surfaces and popovers ------------------------------------------------ */
+.sig-surface {
+  color: var(--sig-ink);
+  background: var(--sig-desk);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-panel);
+  box-shadow: var(--sig-shadow);
+}
+
+.sig-popover,
+.sig-dialog {
+  color: var(--sig-ink);
+  background: var(--sig-panel);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-row);
+  box-shadow:
+    0 22px 65px rgb(0 0 0 / 45%),
+    var(--sig-sheen);
+}
+
+.sig-dialog {
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 16px;
+}
+
+.sig-dialog::backdrop {
+  background: rgb(7 15 18 / 65%);
+}
+
+/* -- Buttons -------------------------------------------------------------- */
+.sig-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--sig-control);
+  padding: 6px 13px;
+  color: var(--sig-ink);
+  background: var(--sig-field);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-control);
+  font: 600 13px/1.2 var(--sig-font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--sig-duration) var(--sig-ease),
+    border-color var(--sig-duration) var(--sig-ease),
+    color var(--sig-duration) var(--sig-ease);
+}
+
+.sig-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sig-button:hover:not(:disabled) {
+  background: var(--sig-hover);
+}
+
+.sig-button--primary {
+  color: var(--sig-accent-ink);
+  background: var(--sig-accent);
+  border-color: var(--sig-accent);
+}
+
+.sig-button--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sig-accent) 90%, var(--sig-accent-ink));
+}
+
+.sig-icon-button {
+  min-width: var(--sig-control);
+  padding: 0;
+  border-radius: 999px;
+}
+
+.sig-button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* -- Inputs --------------------------------------------------------------- */
+.sig-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--sig-control);
+  color: var(--sig-ink);
+  background: var(--sig-field);
+  border: 1px solid var(--sig-line);
+  border-radius: 999px;
+  box-shadow: inset 0 1px rgb(0 0 0 / 6%);
+}
+
+.sig-field:focus-within {
+  border-color: var(--sig-accent);
+}
+
+.sig-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--sig-control);
+  color: var(--sig-ink);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
+  font: 400 16px/1.2 var(--sig-font-sans);
+}
+
+.sig-field input::placeholder {
+  color: var(--sig-muted);
+}
+
+select.sig-field {
+  padding: 6px 12px;
+  font: 500 16px/1.2 var(--sig-font-sans);
+}
+
+/* -- Segmented control ---------------------------------------------------- */
+.sig-segments {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+  padding: 3px;
+  background: var(--sig-field);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--sig-line);
+}
+
+.sig-segment {
+  min-height: var(--sig-control);
+  min-width: 0;
+  padding: 4px 12px;
+  color: var(--sig-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  font: 600 12px/1.2 var(--sig-font-sans);
+  cursor: pointer;
+  transition:
+    color var(--sig-duration) var(--sig-ease),
+    background-color var(--sig-duration) var(--sig-ease);
+}
+
+.sig-segment:hover {
+  color: var(--sig-ink);
+}
+
+.sig-segment[aria-pressed='true'],
+.sig-segment[aria-selected='true'] {
+  color: var(--sig-ink);
+  background: var(--sig-wash);
+  box-shadow: var(--sig-sheen);
+}
+
+/* -- Focus ---------------------------------------------------------------- */
+button.sig-button:focus-visible,
+.sig-segment:focus-visible,
+.sig-field:focus-within,
+.sig-field input:focus-visible,
+.sig-focus:focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: -2px;
+}
+
+/* -- Feedback, loading, and empty states ---------------------------------- */
+.sig-feedback {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 156px;
+  padding: 24px 16px;
+  color: var(--sig-muted);
+  font: 500 14px/1.5 var(--sig-font-sans);
+  text-align: center;
+}
+
+.sig-feedback--error {
+  color: var(--sig-danger);
+}
+
+.sig-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--sig-line);
+  border-top-color: var(--sig-accent);
+  border-radius: 50%;
+  animation: sig-spin 800ms linear infinite;
+}
+
+@keyframes sig-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* -- Navigation ----------------------------------------------------------- */
+#nav,
+.nav-drawer {
+  background: var(--sig-nav);
+}
+
+#nav .nav-logo {
+  display: grid;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--sig-accent);
+  background: var(--sig-wash);
+  border: 1px solid var(--sig-line);
+  border-radius: 10px;
+  box-shadow: var(--sig-sheen);
+}
+
+#nav .nav-logo svg {
+  width: 20px;
+  height: 20px;
+}
+
+.nav-drawer .nav-drawer-item {
+  border-radius: var(--sig-radius-control);
+}
+
+.nav-drawer .nav-drawer-item:hover,
+.nav-drawer .nav-drawer-item.active {
+  background: var(--sig-wash);
+}
+
+/* -- Toast and loading ---------------------------------------------------- */
+#toast {
+  color: var(--sig-ink);
+  background: var(--sig-panel);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-row);
+}
+
+#toast.error {
+  color: var(--sig-danger);
+  border-color: var(--sig-danger);
+}
+
+.loading-screen .loading-mark {
+  color: var(--sig-accent);
+  background: var(--sig-wash);
+  border-color: var(--sig-line);
+  border-radius: var(--sig-radius-row);
+}
+
+/* -- Motion and reduced motion -------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sig-duration: 0ms;
+  }
+
+  .sig-spinner,
+  .loading-screen .loading-mark,
+  .loading-screen .loading-pulse span,
+  #app.view-enter {
+    animation: none;
+  }
+
+  .sig-button,
+  .sig-segment,
+  .sig-surface,
+  #toast {
+    transition: none;
+  }
+}

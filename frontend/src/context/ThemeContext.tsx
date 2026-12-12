@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { getStoredTheme, setStoredTheme } from '../lib/storage';
 
 interface ThemeContextValue {
@@ -11,7 +11,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => getStoredTheme());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (theme === 'light') {
       document.documentElement.setAttribute('data-theme', 'light');
     } else {

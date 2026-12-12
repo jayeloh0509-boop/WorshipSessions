@@ -357,8 +357,15 @@ export function App() {
         tabIndex={-1}
         data-design="studio"
         className={`${animClass}${route.view !== 'setlist-play' ? ' app-with-nav' : ''}`.trim()}
-        initial={reducedMotion || route.view === 'setlist-play' || (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 959px)').matches) ? false : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={
+          reducedMotion ||
+          route.view === 'setlist-play' ||
+          route.view === 'song-view' ||
+          (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 959px)').matches)
+            ? false
+            : { opacity: 0, y: 8 }
+        }
+        animate={route.view === 'song-view' ? { opacity: 1 } : { opacity: 1, y: 0 }}
         transition={reducedMotion || route.view === 'setlist-play' ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
       >
         {renderView()}

@@ -38,6 +38,8 @@ interface ToolbarProps {
   resetDisabled?: boolean;
   onToggleMore?: () => void;
   moreControlsOpen?: boolean;
+  /** Use the Signature Reader's Display label without changing other toolbars. */
+  displayDisclosure?: boolean;
 }
 
 export function Toolbar({
@@ -69,10 +71,16 @@ export function Toolbar({
   resetDisabled,
   onToggleMore,
   moreControlsOpen,
+  displayDisclosure,
 }: ToolbarProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const ov = overrides || {};
   const isDefault = resetDisabled ?? (fontSize === 0 && !twoCol);
+  const disclosureLabel = displayDisclosure
+    ? 'Display controls'
+    : moreControlsOpen
+      ? 'Show fewer chart controls'
+      : 'Show more chart controls';
 
   useEffect(() => {
     setPickerOpen(false);
@@ -110,7 +118,7 @@ export function Toolbar({
           <button
             className={`transpose-btn font-btn${ov.font ? ' overridden' : ''}`}
             onClick={() => onFontChange(-1)}
-            aria-label="Decrease chart text size"
+            aria-label={displayDisclosure ? 'A− Decrease chart text size' : 'Decrease chart text size'}
             title="Decrease chart text size"
           >
             A&#8722;
@@ -118,7 +126,7 @@ export function Toolbar({
           <button
             className={`transpose-btn font-btn${ov.font ? ' overridden' : ''}`}
             onClick={() => onFontChange(1)}
-            aria-label="Increase chart text size"
+            aria-label={displayDisclosure ? 'A+ Increase chart text size' : 'Increase chart text size'}
             title="Increase chart text size"
           >
             A+
@@ -196,11 +204,12 @@ export function Toolbar({
             className="song-secondary-toggle"
             aria-controls="song-secondary-panel"
             aria-expanded={Boolean(moreControlsOpen)}
-            aria-label={moreControlsOpen ? 'Show fewer chart controls' : 'Show more chart controls'}
-            title={moreControlsOpen ? 'Show fewer chart controls' : 'Show more chart controls'}
+            aria-label={disclosureLabel}
+            title={disclosureLabel}
             onClick={onToggleMore}
           >
-            {moreControlsOpen ? 'Less' : 'More'} <span aria-hidden="true">{moreControlsOpen ? '⌃' : '⌄'}</span>
+            {displayDisclosure ? 'Display' : moreControlsOpen ? 'Less' : 'More'}{' '}
+            <span aria-hidden="true">{moreControlsOpen ? '⌃' : '⌄'}</span>
           </button>
         )}
       </div>

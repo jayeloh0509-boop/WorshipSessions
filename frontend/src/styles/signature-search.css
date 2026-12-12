@@ -1,0 +1,96 @@
+#nav .sig-quick-trigger {
+  margin-inline-start: auto;
+  flex: none;
+}
+.sig-quick-search {
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: min(12dvh, 104px) auto 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--sig-line, var(--border));
+  border-radius: var(--sig-radius-panel, 18px);
+  padding: 16px;
+  color: var(--sig-ink, var(--text));
+  background: var(--sig-surface, var(--surface));
+  box-shadow: 0 18px 58px #0007;
+}
+.sig-quick-search::backdrop {
+  background: #080f14a8;
+}
+.sig-quick-search header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.sig-quick-search h2 {
+  margin: 0;
+  font-family: var(--sig-font-display, Georgia, serif);
+  font-size: 2rem;
+  font-weight: 400;
+}
+.sig-quick-input {
+  display: grid;
+  gap: 5px;
+  margin-block: 12px;
+}
+.sig-quick-input span,
+.sig-quick-status,
+.sig-quick-search footer {
+  color: var(--sig-muted, var(--muted));
+  font-size: 0.82rem;
+}
+.sig-quick-input input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+}
+.sig-quick-results {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.sig-quick-results button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  text-align: start;
+  border: 0;
+  border-radius: var(--sig-radius-control, 10px);
+  background: transparent;
+  color: inherit;
+}
+.sig-quick-results button:is(:hover, [data-highlighted='true']) {
+  background: var(--sig-hover, var(--surface2));
+}
+.sig-quick-results b,
+.sig-quick-results small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sig-quick-results small {
+  color: var(--sig-muted, var(--muted));
+}
+.sig-quick-results .sig-key {
+  color: var(--sig-accent, var(--accent));
+  white-space: nowrap;
+}
+.sig-quick-search footer {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--sig-line, var(--border));
+  margin-top: 12px;
+  padding-top: 8px;
+}
+@media (min-width: 960px) {
+  #nav .nav-brand {
+    min-width: 0;
+  }
+}

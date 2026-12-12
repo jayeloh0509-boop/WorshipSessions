@@ -3,14 +3,12 @@ import { SONG_PAGE_SIZE, useSharedSongs, type SongCollection } from '../hooks/us
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { LibrarySongRow } from '../components/LibrarySongRow';
-import { EmptyState } from '../components/EmptyState';
+import { CatalogFeedback, CatalogLanguage, CatalogSearch } from '../components/SongCatalogControls';
 import { Pagination } from '../components/Pagination';
 import { readSongActivity, recordSongOpened, writeSongActivity } from '../lib/songActivity';
-import { LANGUAGES } from '../lib/languages';
 import { getSessionItem, setSessionItem } from '../lib/storage';
-import '../styles/song-library-preview.css';
-import '../styles/song-library-premium.css';
-import '../styles/song-discovery.css';
+import '../styles/signature-catalog.css';
+import '../styles/signature-system.css';
 
 interface BrowseViewProps {
   navigate: (view: string, params?: Record<string, string>) => void;
@@ -82,7 +80,7 @@ function SharedSongLibrary({ navigate }: BrowseViewProps) {
   const showHero = !user && !filtered && loaded && total === 0 && page === 1;
 
   return (
-    <section className="studio-library studio-browse song-library-clean-preview song-library-premium-preview" aria-label="Shared song library">
+    <section className="sig-catalog-page" aria-label="Shared song library">
       {showHero ? (
         <div className="hero">
           <div className="hero-kicker">WORSHIP WORKSPACE</div>
@@ -103,124 +101,133 @@ function SharedSongLibrary({ navigate }: BrowseViewProps) {
         </div>
       ) : (
         <>
-          <header className="clean-library-header">
-            <div><p className="clean-library-eyebrow studio-eyebrow">THE SHARED LIBRARY</p><h1 className="clean-library-title">Songs</h1>
-              <p className="studio-subtitle">Find the song. Make room for the moment.</p></div>
+          <header className="sig-catalog-heading">
+            <div>
+              <h1>Song Library</h1>
+              <p>Browse your repertoire.</p>
+            </div>
             {user && (
-              <div className="clean-library-actions">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('my-songs')}>
+              <div className="sig-catalog-actions">
+                <button type="button" className="sig-button" onClick={() => navigate('my-songs')}>
                   Manage charts
                 </button>
-                <button type="button" className="clean-library-add" onClick={() => navigate(isAdmin ? 'song-edit' : 'song-requests')}>
+                <button
+                  type="button"
+                  className="sig-button sig-button--primary"
+                  onClick={() => navigate(isAdmin ? 'song-edit' : 'song-requests')}
+                >
                   <span aria-hidden="true">+</span> {isAdmin ? 'New Song' : 'Request a song'}
                 </button>
               </div>
             )}
           </header>
-          {user && (
-            <div className="clean-library-tabs shared-library-tabs" role="group" aria-label="Song collection">
-              {collections.map(({ mode, label }) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`clean-library-tab${collection === mode ? ' active' : ''}`}
-                  aria-label={label}
-                  aria-pressed={collection === mode}
-                  onClick={() => {
-                    if (mode === collection) return;
-                    setCollection(mode);
-                    search(mode === 'popular' ? '' : query, mode === 'popular' ? '' : langFilter, mode);
+          <div className="sig-surface sig-catalog">
+            <div className="sig-catalog-tools">
+              {isPopular ? (
+                <p className="sig-catalog-note">Most used in public WorshipSessions setlists.</p>
+              ) : (
+                <CatalogSearch
+                  placeholder={t('songs.searchPlaceholder')}
+                  query={query}
+                  language={langFilter}
+                  filterId="browse-song-filters"
+                  filtersOpen={showFilters}
+                  onQueryChange={setQuery}
+                  onSearch={search}
+                  onClear={handleClear}
+                  onToggleFilters={() => {
+                    const next = !showFilters;
+                    setShowFilters(next);
+                    setSessionItem('cv_browse_show_filters', String(next));
                   }}
-                >{mode === 'recent' ? 'Recent' : label}</button>
-              ))}
-            </div>
-          )}
-          {isPopular ? <p className="studio-subtitle">Most used in public WorshipSessions setlists.</p> : (
-          <form className="clean-library-search" onSubmit={(event) => { event.preventDefault(); search(); }}>
-            <div className="clean-library-search-input">
-              <input
-                type="search"
-                aria-label="Search songs by title or artist"
-                placeholder={t('songs.searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {query && (
-                <button type="button" className="clean-library-clear" onClick={handleClear} aria-label="Clear search">
-                  &times;
-                </button>
+                />
+              )}
+              {user && (
+                <div className="sig-segments" role="group" aria-label="Song collection">
+                  {collections.map(({ mode, label }) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className="sig-segment"
+
+                      aria-pressed={collection === mode}
+                      onClick={() => {
+                        if (mode === collection) return;
+                        setCollection(mode);
+                        search(mode === 'popular' ? '' : query, mode === 'popular' ? '' : langFilter, mode);
+                      }}
+                    >
+                      {mode === 'recent' ? 'Recent' : label}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
-            <button type="submit" className="clean-library-search-submit" aria-label="Search songs" title="Search songs">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.5 15.5 4.2 4.2" /></svg>
-            </button>
-            <button
-              type="button"
-              className={`clean-library-filter-toggle${showFilters || langFilter ? ' active' : ''}`}
-              onClick={() => {
-                const next = !showFilters;
-                setShowFilters(next);
-                setSessionItem('cv_browse_show_filters', String(next));
-              }}
-              title="Language filters"
-              aria-label="Filter songs"
-              aria-expanded={showFilters}
-              aria-controls="browse-song-filters"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-              </svg>
-            </button>
-
-          </form>)}
-          {!isPopular && showFilters && (
-            <div id="browse-song-filters" className="clean-library-filter-panel" role="region" aria-label="Song filters">
-              <select
-                className="language-filter"
-                aria-label="Language"
-                value={langFilter}
-                onChange={(e) => {
-                  setLangFilter(e.target.value);
-                  search(query, e.target.value);
+            {!isPopular && (
+              <CatalogLanguage
+                id="browse-song-filters"
+                open={showFilters}
+                language={langFilter}
+                onChange={(language) => {
+                  setLangFilter(language);
+                  search(query, language);
                 }}
-              >
-                <option value="">All languages</option>
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+              />
+            )}
+            <div className="sig-catalog-count">
+              <span aria-hidden="true">Title / Artist</span>
+              <span aria-live="polite">
+                {loaded
+                  ? `${total} ${total === 1 ? 'song' : 'songs'}${totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ''}`
+                  : ''}
+              </span>
             </div>
-          )}
-          <div className="clean-library-count" aria-live="polite">
-            {status === 'error' ? 'Couldn’t load songs.' : loaded ? `${total} songs · Page ${page} of ${totalPages}` : 'Loading songs…'}
-          </div>
-          {status === 'error' && <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>Try again</button>}
-          <div className="clean-library-rows" role="list">
-            {loaded && (songs.length === 0 ? (
-              <EmptyState
-                icon="&#128269;"
-                text={filtered ? t('songs.noMatches', 'No songs match your filters.')
-                  : isPopular ? 'No shared charts have been used in public setlists yet.'
-                  : collection === 'favorites' ? 'Star a song to save it here.'
-                    : collection === 'recent' ? 'Open a chart to see it here.' : t('songs.noPublicSongs')}
+            {status === 'error' ? (
+              <CatalogFeedback
+                state="error"
+                message="Couldn’t load songs."
+                action={{ label: 'Try again', onClick: retry }}
+              />
+            ) : !loaded ? (
+              <CatalogFeedback state="loading" message="Loading songs…" />
+            ) : songs.length === 0 ? (
+              <CatalogFeedback
+                state="empty"
+                message={
+                  filtered
+                    ? t('songs.noMatches', 'No songs match your filters.')
+                    : isPopular
+                      ? 'No shared charts have been used in public setlists yet.'
+                      : collection === 'favorites'
+                        ? 'Star a song to save it here.'
+                        : collection === 'recent'
+                          ? 'Open a chart to see it here.'
+                          : t('songs.noPublicSongs')
+                }
                 action={filtered ? { label: 'Clear filters', onClick: clearFilters } : undefined}
               />
             ) : (
-              songs.map((s) => (
-                <LibrarySongRow
-                  key={s.id}
-                  song={s}
-                  onOpen={() => openSong(s.id)}
-                  isFavorite={favorites.includes(s.id)}
-                  onToggleFavorite={user ? () => toggleFavorite(s.id) : undefined}
-                  onEdit={user?.username === s.username ? () => navigate('song-edit', { id: String(s.id) }) : undefined}
-                />
-              ))
-            ))}
+              <div role="list" aria-label="Songs">
+                {songs.map((s) => (
+                  <LibrarySongRow
+                    key={s.id}
+                    song={s}
+                    onOpen={() => openSong(s.id)}
+                    isFavorite={favorites.includes(s.id)}
+                    onToggleFavorite={user ? () => toggleFavorite(s.id) : undefined}
+                    onEdit={
+                      user?.username === s.username ? () => navigate('song-edit', { id: String(s.id) }) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {loaded && totalPages > 1 && (
+              <div className="sig-catalog-pagination">
+                <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
+              </div>
+            )}
           </div>
-          {loaded && totalPages > 1 && <div className="clean-library-pagination"><Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} /></div>}
         </>
       )}
     </section>

@@ -36,16 +36,17 @@ describe('BrowseView Studio library', () => {
     const navigate = vi.fn();
     render(<BrowseView navigate={navigate} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Songs' })).toBeInTheDocument();
-    expect(screen.getByText('THE SHARED LIBRARY')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Song Library' })).toBeInTheDocument();
+    expect(screen.getByText('Browse your repertoire.')).toBeInTheDocument();
     expect(screen.getByLabelText('Search songs by title or artist')).toBeInTheDocument();
 
-    const openSong = await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
-    expect(openSong.closest('.clean-library-row')).toBeInTheDocument();
+    const openSong = await screen.findByRole('button', { name: /^Bright Horizon/ });
+    expect(openSong.closest('.sig-song-row')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Bright Horizon chart in key E' })).toBeInTheDocument();
-    expect(document.querySelector('.studio-browse')).toHaveClass('song-library-premium-preview');
-    expect(document.querySelector('.studio-browse .clean-library-search')).toBeInTheDocument();
-    expect(screen.getByText('1 songs · Page 1 of 1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Shared song library' }).querySelector('.sig-catalog-search'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 song')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Bright Horizon to Favorites' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText(/worship · live/)).toBeInTheDocument();
     expect(screen.getByText(/2 versions/)).toBeInTheDocument();
@@ -59,7 +60,7 @@ describe('BrowseView Studio library', () => {
     mockAuth.isAdmin = isAdmin;
     const navigate = vi.fn();
     render(<BrowseView navigate={navigate} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     fireEvent.click(screen.getByRole('button', { name: 'Manage charts' }));
     expect(navigate).toHaveBeenLastCalledWith('my-songs');
     fireEvent.click(screen.getByRole('button', { name: isAdmin ? 'New Song' : 'Request a song' }));
@@ -69,7 +70,7 @@ describe('BrowseView Studio library', () => {
   it('does not offer chart management to signed-out visitors', async () => {
     mockAuth.user = null;
     render(<BrowseView navigate={vi.fn()} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     expect(screen.queryByRole('button', { name: 'Manage charts' })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Song collection' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Bright Horizon to Favorites' })).not.toBeInTheDocument();
@@ -96,8 +97,8 @@ describe('BrowseView Studio library', () => {
       url.includes('page=2') ? response([dawn], 2, 2) : response([bright], 2));
     render(<BrowseView navigate={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
-    await screen.findByRole('button', { name: 'Open New Dawn chart' });
-    expect(screen.queryByRole('button', { name: 'Open Bright Horizon chart' })).not.toBeInTheDocument();
+    await screen.findByRole('button', { name: /^New Dawn/ });
+    expect(screen.queryByRole('button', { name: /^Bright Horizon/ })).not.toBeInTheDocument();
     expect(mockApiCall).toHaveBeenCalledWith('GET', '/api/songs/public?page=2&limit=100');
   });
 
@@ -106,40 +107,43 @@ describe('BrowseView Studio library', () => {
     mockApiCall.mockResolvedValue(response([bright, dawn]));
     const navigate = vi.fn();
     render(<BrowseView navigate={navigate} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Recently opened' }));
-    await screen.findByRole('button', { name: 'Open New Dawn chart' });
-    const names = () => screen.getAllByRole('button', { name: /^Open .* chart$/ }).map((node) => node.getAttribute('aria-label'));
-    expect(names()).toEqual(['Open New Dawn chart', 'Open Bright Horizon chart']);
+    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
+    await screen.findByRole('button', { name: /^New Dawn/ });
+    const names = () =>
+      screen
+        .getAllByRole('button', { name: /^(New Dawn|Bright Horizon)/ })
+        .map((node) => node.querySelector('.sig-song-title')?.textContent);
+    expect(names()).toEqual(['New Dawn', 'Bright Horizon']);
     fireEvent.click(screen.getByRole('button', { name: 'Open Bright Horizon chart in key E' }));
     expect(navigate).toHaveBeenCalledWith('song-view', { id: '7' });
     expect(localStorage.getItem('cv_recent_songs:1')).toBe('[7,8]');
-    expect(names()).toEqual(['Open Bright Horizon chart', 'Open New Dawn chart']);
+    expect(names()).toEqual(['Bright Horizon', 'New Dawn']);
   });
 
   it('retries the failed submitted search rather than the text currently being typed', async () => {
     render(<BrowseView navigate={vi.fn()} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     mockApiCall.mockRejectedValueOnce(new Error('offline'));
     const input = screen.getByRole('searchbox');
     fireEvent.change(input, { target: { value: 'horizon' } });
     fireEvent.submit(input.closest('form')!);
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.queryByRole('button', { name: 'Open Bright Horizon chart' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Bright Horizon/ })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'different draft' } });
     fireEvent.click(retry);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     expect(mockApiCall).toHaveBeenLastCalledWith('GET', '/api/songs/public?q=horizon&page=1&limit=20');
   });
 
   it('clears a submitted search and language together from the empty result', async () => {
     mockApiCall.mockImplementation(async (_method, url: string) => url.includes('language=') ? response([]) : response());
     render(<BrowseView navigate={vi.fn()} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     fireEvent.click(screen.getByRole('button', { name: 'Filter songs' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'en' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('');
     expect(screen.getByRole('searchbox')).toHaveValue('');
     expect(mockApiCall).toHaveBeenLastCalledWith('GET', '/api/songs/public?page=1&limit=20');
@@ -151,24 +155,26 @@ describe('BrowseView Studio library', () => {
       : response());
     const navigate = vi.fn();
     render(<BrowseView navigate={navigate} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'horizon' } });
     fireEvent.click(screen.getByRole('button', { name: 'Popular' }));
     await screen.findByText(/3 public setlists/);
     expect(screen.getByText(/1 public setlist ·/)).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    const names = screen.getAllByRole('button', { name: /^Open .* chart$/ }).map((node) => node.getAttribute('aria-label'));
-    expect(names).toEqual(['Open New Dawn chart', 'Open Bright Horizon chart']);
-    fireEvent.click(screen.getByRole('button', { name: 'Open New Dawn chart' }));
+    const names = screen
+      .getAllByRole('button', { name: /^(New Dawn|Bright Horizon)/ })
+      .map((node) => node.querySelector('.sig-song-title')?.textContent);
+    expect(names).toEqual(['New Dawn', 'Bright Horizon']);
+    fireEvent.click(screen.getByRole('button', { name: /^New Dawn/ }));
     expect(navigate).toHaveBeenCalledWith('song-view', { id: '8' });
     fireEvent.click(screen.getByRole('button', { name: 'All songs' }));
     expect(screen.getByRole('searchbox')).toHaveValue('horizon');
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
   });
 
   it('submits an Enter search only once through its form', async () => {
     render(<BrowseView navigate={vi.fn()} />);
-    await screen.findByRole('button', { name: 'Open Bright Horizon chart' });
+    await screen.findByRole('button', { name: /^Bright Horizon/ });
     const input = screen.getByLabelText('Search songs by title or artist');
     fireEvent.change(input, { target: { value: 'horizon' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });

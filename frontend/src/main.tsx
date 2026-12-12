@@ -7,6 +7,7 @@ import { I18nProvider } from './context/I18nContext';
 import { DemoProvider } from './context/DemoContext';
 import { App } from './App';
 import './styles/global.css';
+import './styles/signature-search.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

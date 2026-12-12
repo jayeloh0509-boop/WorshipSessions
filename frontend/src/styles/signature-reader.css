@@ -1,0 +1,386 @@
+/* Signature Studio D2 — the booth and score are distinct surfaces.
+   Every rule is rooted at `.studio-song.signature-reader` and carries the
+   compound class, so it outranks the shared Song View rules whatever the
+   stylesheet order. Shared Signature tokens first, original app tokens as
+   fallback. Nothing here changes the renderer: only surfaces, colour and
+   hierarchy. */
+.studio-song.signature-reader {
+  --reader-ink: var(--sig-ink, var(--signature-ink, var(--text)));
+  --reader-muted: var(--sig-muted, var(--signature-muted, var(--text-secondary)));
+  --reader-accent: var(--sig-accent, var(--signature-accent, var(--accent-chord, var(--accent))));
+  --reader-surface: var(--sig-surface, var(--signature-panel, var(--surface)));
+  --reader-line: var(--sig-line, var(--signature-line, var(--border)));
+  --reader-display: var(--sig-font-display, var(--signature-font-serif, Georgia, 'Times New Roman', serif));
+  --reader-wash: color-mix(in srgb, var(--reader-surface) 88%, var(--reader-ink));
+  width: min(100%, 1180px);
+  margin-inline: auto;
+  color: var(--reader-ink);
+}
+
+.studio-song.signature-reader .song-view-header {
+  max-width: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+
+.studio-song.signature-reader .song-view-nav {
+  flex-direction: row;
+  margin-bottom: 7px;
+}
+
+.studio-song.signature-reader .song-view-nav .btn {
+  color: var(--reader-muted);
+  border-radius: 999px;
+}
+
+.studio-song.signature-reader .song-view-nav .btn:hover {
+  color: var(--reader-accent);
+  background: var(--reader-wash);
+}
+
+.studio-song.signature-reader .song-view-identity-clean {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.studio-song.signature-reader .song-view-identity-clean .song-view-eyebrow {
+  margin-bottom: 3px;
+  color: var(--reader-accent);
+}
+
+.studio-song.signature-reader .song-view-title {
+  /* The stored title is atomic: punctuation is not arrangement metadata, so
+     the heading stays a single node and wraps on its own measure. */
+  max-width: min(100%, 30ch);
+  font-family: var(--reader-display);
+  font-size: clamp(34px, 4.55vw, 66px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--reader-ink);
+}
+
+.studio-song.signature-reader .song-view-artist {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--reader-muted);
+  overflow-wrap: anywhere;
+}
+
+.studio-song.signature-reader .song-view-performance-summary {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-song.signature-reader .song-view-identity-clean .song-view-key {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--reader-wash);
+  border: 1px solid var(--reader-line);
+  border-radius: 999px;
+}
+
+.studio-song.signature-reader .song-view-key-label,
+.studio-song.signature-reader .song-view-stat,
+.studio-song.signature-reader .song-view-by {
+  color: var(--reader-muted);
+}
+
+.studio-song.signature-reader .song-view-identity-clean .song-view-key-value {
+  margin-top: 0;
+  font-size: 14px;
+  color: var(--reader-accent);
+}
+
+.studio-song.signature-reader .song-view-meta {
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.studio-song.signature-reader .song-view-meta:empty {
+  display: none;
+}
+
+.studio-song.signature-reader .song-view-stat,
+.studio-song.signature-reader .song-view-by {
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 7px;
+  border-color: var(--reader-line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* The chart viewport is the scroll owner. Page-level sticky chrome would
+   float over the score above it, so the control deck and the section rail
+   stay in flow and never cover chart space. */
+.studio-song.signature-reader .song-reading-controls {
+  position: static;
+  top: auto;
+  z-index: auto;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+}
+
+.studio-song.signature-reader .song-reading-controls .song-control-shelf {
+  position: static;
+  top: auto;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.studio-song.signature-reader .song-reading-controls .song-control-shelf > .toolbar-group {
+  padding: 2px;
+  border-color: var(--reader-line);
+  border-radius: 999px;
+  background: var(--reader-surface);
+  box-shadow: inset 0 1px rgb(255 255 255 / 6%);
+}
+
+.studio-song.signature-reader .song-control-shelf .transpose-btn,
+.studio-song.signature-reader .song-control-shelf .number-toggle,
+.studio-song.signature-reader .song-control-shelf .key-current,
+.studio-song.signature-reader .song-reading-controls .song-control-shelf .song-secondary-toggle {
+  border-radius: 999px;
+  color: var(--reader-ink);
+}
+
+.studio-song.signature-reader .song-control-shelf .key-current,
+.studio-song.signature-reader .song-control-shelf .number-toggle:has(input:checked),
+.studio-song.signature-reader .song-control-shelf .transpose-btn.active,
+.studio-song.signature-reader .song-reading-controls .song-control-shelf .song-secondary-toggle[aria-expanded='true'],
+.studio-song.signature-reader .song-autoscroll-toggle.active {
+  color: var(--reader-accent);
+  background: var(--reader-wash);
+  border-color: var(--reader-line);
+}
+
+.studio-song.signature-reader .song-control-shelf .number-toggle:has(input:focus-visible),
+.studio-song.signature-reader .song-roadmap-item:focus-visible {
+  outline: 2px solid var(--reader-accent);
+  outline-offset: -2px;
+}
+
+.studio-song.signature-reader .song-reading-controls .song-control-shelf .song-secondary-toggle,
+.studio-song.signature-reader .song-autoscroll-toggle,
+.studio-song.signature-reader .song-autoscroll-speed button,
+.studio-song.signature-reader .song-section-select {
+  background: var(--reader-surface);
+  border-color: var(--reader-line);
+  border-radius: 999px;
+  color: var(--reader-ink);
+}
+
+.studio-song.signature-reader .key-picker {
+  max-width: 100%;
+  border-radius: 16px;
+  background: var(--reader-surface);
+  border-color: var(--reader-line);
+}
+
+.studio-song.signature-reader .song-autoscroll {
+  gap: 6px;
+  margin: 0;
+  background: transparent;
+}
+
+.studio-song.signature-reader .song-autoscroll-help,
+.studio-song.signature-reader .song-autoscroll-speed {
+  color: var(--reader-muted);
+}
+
+.studio-song.signature-reader .song-autoscroll-speed span {
+  min-width: 40px;
+}
+
+.studio-song.signature-reader .signature-reader-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+.studio-song.signature-reader .signature-reader-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.studio-song.signature-reader .signature-reader-work > .song-roadmap {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.studio-song.signature-reader .signature-reader-work > .song-autoscroll-help {
+  margin: 0;
+}
+
+.studio-song.signature-reader .song-roadmap {
+  position: static;
+  top: auto;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.studio-song.signature-reader .song-roadmap label {
+  color: var(--reader-muted);
+}
+
+.studio-song.signature-reader .song-roadmap-item {
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--reader-surface);
+  border-color: var(--reader-line);
+  color: var(--reader-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.studio-song.signature-reader .song-roadmap-item:hover,
+.studio-song.signature-reader .song-roadmap-item:focus-visible {
+  background: var(--reader-wash);
+  color: var(--reader-accent);
+}
+
+.studio-song.signature-reader .chart-reading-surface {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 11px;
+  overscroll-behavior-y: auto;
+}
+
+/* Score tone stays an independent reading preference in either app theme. */
+.studio-song.signature-reader .chart-reading-surface > .chord-sheet-wrap {
+  padding: clamp(14px, 2.4vw, 34px) clamp(12px, 3vw, 40px);
+  border: 1px solid var(--score-line);
+  border-radius: 11px;
+  background: var(--score-surface);
+}
+
+.studio-song.signature-reader .chart-reading-surface > .chord-sheet-dark {
+  --score-surface: #1b2020;
+  --score-line: #3a4241;
+  --score-ink: #f2efe9;
+  --score-accent: #f2c88e;
+}
+
+.studio-song.signature-reader .chart-reading-surface > .chord-sheet-paper {
+  --score-surface: #fdfcf7;
+  --score-line: #d1c2ad;
+  --score-ink: #262722;
+  --score-accent: #74502d;
+}
+
+/* Colour only. The renderer's chord scale, column rules, measure wrapping and
+   lyric anchors are untouched: a chord keeps its size, its place above its
+   word, and the reader's own font scaling still applies. */
+.studio-song.signature-reader .chart-reading-surface .chord-sheet-wrap .chord-sheet .chord {
+  color: var(--score-accent) !important;
+}
+
+.studio-song.signature-reader .chart-reading-surface .chord-sheet-wrap .chord-sheet .lyrics {
+  color: var(--score-ink);
+}
+
+.studio-song.signature-reader .chart-reading-surface .chord-sheet-wrap .chord-sheet .section-row h3.label {
+  color: var(--score-accent) !important;
+  letter-spacing: 0.095em !important;
+}
+
+.studio-song.signature-reader .chart-reading-surface .chord-sheet-wrap .chord-sheet .section-row h3.label::after {
+  width: 100%;
+  height: 1px;
+  background: var(--score-line);
+}
+
+@media (min-width: 980px) {
+  /* The section rail moves beside the score: the music keeps the wide column
+     and the chart never loses width to a navigation column. */
+  .studio-song.signature-reader .signature-reader-work:has(> .song-roadmap) {
+    grid-template-columns: minmax(0, 1fr) clamp(112px, 12vw, 164px);
+    column-gap: 18px;
+  }
+
+  .studio-song.signature-reader .signature-reader-work:has(> .song-roadmap) > .song-roadmap {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    display: block;
+  }
+
+  .studio-song.signature-reader .signature-reader-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .studio-song.signature-reader .song-roadmap-chips {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .studio-song.signature-reader .song-roadmap-item {
+    min-height: 34px;
+    border-radius: 8px;
+    background: transparent;
+    text-align: start;
+  }
+}
+
+@media (max-width: 700px) {
+  /* The page already provides an outer gutter. Leave more of the phone
+     width for longer chord spellings without squeezing the chord columns. */
+  .studio-song.signature-reader .chart-reading-surface > .chord-sheet-wrap {
+    padding-inline: 6px;
+  }
+
+  .studio-song.signature-reader .song-view-title {
+    font-size: clamp(30px, 8.3vw, 44px);
+  }
+
+  .studio-song.signature-reader .song-view-actions {
+    gap: 2px;
+  }
+
+  .studio-song.signature-reader .song-reading-controls .song-control-shelf > .toolbar-group {
+    padding: 0;
+    border-color: transparent;
+  }
+
+  .studio-song.signature-reader .song-reading-controls .song-control-shelf .song-secondary-toggle {
+    gap: 3px;
+  }
+
+  .studio-song.signature-reader .song-section-select {
+    font-size: 14px;
+  }
+}

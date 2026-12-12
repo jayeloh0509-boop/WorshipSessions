@@ -37,7 +37,7 @@ vi.mock('../../lib/storage', () => ({
   getStoredUser: () => mockUser,
 }));
 
-describe('MySongsView premium library layout', () => {
+describe('MySongsView Signature Studio D2 layout', () => {
   const navigate = vi.fn();
 
   beforeEach(() => {
@@ -60,14 +60,14 @@ describe('MySongsView premium library layout', () => {
 
   async function renderPreview() {
     render(<MySongsView navigate={navigate} compactPreview />);
-    await screen.findByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' });
+    await screen.findByRole('button', { name: /^Hungry \(Falling on My Knees\)/ });
   }
 
-  it('uses the premium layout by default and preserves scan and library health controls', async () => {
+  it('uses the D2 catalog by default and preserves scan and library health controls', async () => {
     const { container } = render(<MySongsView navigate={navigate} />);
-    await screen.findByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' });
+    await screen.findByRole('button', { name: /^Hungry \(Falling on My Knees\)/ });
 
-    expect(container.querySelector('.song-library-premium-preview')).toBeInTheDocument();
+    expect(container.querySelector('.sig-catalog')).toBeInTheDocument();
     expect(mockApiCall).toHaveBeenCalledWith('GET', '/api/songs?page=1&limit=20');
     expect(screen.getByRole('button', { name: 'Scan library' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Filter songs' }));
@@ -82,12 +82,12 @@ describe('MySongsView premium library layout', () => {
   it('keeps a single Studio heading hierarchy and exposes collection metadata', async () => {
     render(<MySongsView navigate={navigate} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Manage charts' })).toBeInTheDocument();
-    expect(screen.getByText('CHART MANAGEMENT')).toBeInTheDocument();
+    expect(screen.getByText('Edit and check the charts you own.')).toBeInTheDocument();
   });
 
   it('keeps the long title scannable and exposes add, edit, chart, and metadata locations', async () => {
     const { container } = render(<MySongsView navigate={navigate} compactPreview />);
-    await screen.findByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' });
+    await screen.findByRole('button', { name: /^Hungry \(Falling on My Knees\)/ });
     expect(screen.getByText('Kathryn Scott')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New Song' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New Song' }).textContent?.match(/\+/g)).toHaveLength(1);
@@ -98,13 +98,13 @@ describe('MySongsView premium library layout', () => {
       screen.getByRole('button', { name: 'Open Hungry (Falling on My Knees) chart in key C' }),
     ).toBeInTheDocument();
     expect(container.querySelector('.song-card')).toBeNull();
-    expect(container.querySelector('.clean-library-pagination')).toBeNull();
+    expect(container.querySelector('.sig-catalog-pagination')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'New Song' }));
     expect(navigate).toHaveBeenCalledWith('song-edit');
     fireEvent.click(screen.getByRole('button', { name: /Edit Hungry.*BPM, language, and tags/ }));
     expect(navigate).toHaveBeenCalledWith('song-edit', { id: '42' });
-    fireEvent.click(screen.getByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Hungry \(Falling on My Knees\)/ }));
     expect(navigate).toHaveBeenCalledWith('song-view', { id: '42' });
     expect(JSON.parse(localStorage.getItem('cv_recent_songs:1') || '[]')).toEqual([42]);
   });
@@ -118,7 +118,7 @@ describe('MySongsView premium library layout', () => {
     expect(await screen.findByText('No songs match your search.')).toBeInTheDocument();
     expect(mockApiCall).toHaveBeenCalledWith('GET', '/api/songs?q=no-such-song&page=1&limit=100');
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(await screen.findByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Hungry \(Falling on My Knees\)/ })).toBeInTheDocument();
   });
 
   it('uses a distinct accessible filter control backed by the existing language query', async () => {
@@ -135,24 +135,51 @@ describe('MySongsView premium library layout', () => {
     await renderPreview();
     fireEvent.click(screen.getByRole('button', { name: 'Add Hungry (Falling on My Knees) to Favorites' }));
     fireEvent.click(screen.getByRole('tab', { name: /Favorites/ }));
-    expect(screen.getByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Hungry \(Falling on My Knees\)/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'All songs' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Hungry \(Falling on My Knees\)/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Recently played' }));
-    expect(screen.getByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Hungry \(Falling on My Knees\)/ })).toBeInTheDocument();
   });
 
-  it('keeps the premium variant isolated and collapses its filter panel accessibly', async () => {
-    const { container } = render(<MySongsView navigate={navigate} compactPreview previewVariant="premium" />);
-    await screen.findByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' });
-    expect(container.querySelector('.song-library-premium-preview')).toBeInTheDocument();
-    expect(container.querySelector('.clean-library-tab-indicator')).toBeInTheDocument();
+  it('keeps the filter disclosure accessible and focuses tabs with the arrow keys', async () => {
+    render(<MySongsView navigate={navigate} compactPreview previewVariant="premium" />);
+    await screen.findByRole('button', { name: /^Hungry \(Falling on My Knees\)/ });
     const filterToggle = screen.getByRole('button', { name: 'Filter songs' });
+    const language = screen.getByLabelText('Language');
+    expect(language).not.toBeVisible();
     fireEvent.click(filterToggle);
-    expect(container.querySelector('.clean-library-filter-shell')).toHaveClass('open');
+    expect(language).toBeVisible();
+    expect(language).toBeEnabled();
     fireEvent.click(filterToggle);
-    expect(container.querySelector('.clean-library-filter-shell')).not.toHaveClass('open');
-    expect(screen.getByLabelText('Language')).toBeDisabled();
+    expect(language).not.toBeVisible();
+    expect(language).toBeDisabled();
+
+    const all = screen.getByRole('tab', { name: 'All songs' });
+    const recent = screen.getByRole('tab', { name: 'Recently played' });
+    all.focus();
+    fireEvent.keyDown(all, { key: 'ArrowLeft' });
+    expect(recent).toHaveFocus();
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(recent);
+    expect(recent).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Recently played' })).toBeInTheDocument();
+    await screen.findByText('No recently played songs yet.');
+  });
+
+  it('shows a load failure and retries the submitted request, not a later search draft', async () => {
+    await renderPreview();
+    mockApiCall.mockRejectedValueOnce(new Error('offline'));
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'submitted' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load songs.');
+    expect(screen.queryByRole('list', { name: 'Your songs' })).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'new draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('list', { name: 'Your songs' });
+    expect(mockApiCall).toHaveBeenLastCalledWith('GET', '/api/songs?q=submitted&page=1&limit=100');
+    expect(input).toHaveValue('new draft');
   });
 
   it('loads the full result set before local tabs and resets pagination on search, filter, and tab changes', async () => {
@@ -175,8 +202,8 @@ describe('MySongsView premium library layout', () => {
     });
 
     const { container } = render(<MySongsView navigate={navigate} compactPreview />);
-    await screen.findByRole('button', { name: 'Open Catalog Song 1 chart' });
-    expect(container.querySelector('.clean-library-pagination')).not.toBeNull();
+    await screen.findByRole('button', { name: /^Catalog Song 1(?!\d)/ });
+    expect(container.querySelector('.sig-catalog-pagination')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(await screen.findByText('Page 2 of 6')).toBeInTheDocument();
@@ -193,9 +220,9 @@ describe('MySongsView premium library layout', () => {
     expect(await screen.findByText('Page 1 of 6')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Favorites/ }));
-    expect(await screen.findByRole('button', { name: 'Open Later Page Favorite chart' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Later Page Favorite/ })).toBeInTheDocument();
     expect(screen.getByText('1 shown')).toBeInTheDocument();
-    expect(container.querySelector('.clean-library-pagination')).toBeNull();
+    expect(container.querySelector('.sig-catalog-pagination')).toBeNull();
   });
 
   it('limits concurrent requests while collecting large Favorites and Recent libraries', async () => {
@@ -218,6 +245,8 @@ describe('MySongsView premium library layout', () => {
     pending.splice(0).forEach((finish) => finish());
     await waitFor(() => expect(requested).toContain(10));
     pending.splice(0).forEach((finish) => finish());
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Open Hungry (Falling on My Knees) chart' })).toHaveLength(10));
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /^Hungry \(Falling on My Knees\)/ })).toHaveLength(10),
+    );
   });
 });

@@ -134,7 +134,7 @@ describe('SongView chord-reading workspace', () => {
     expect(screen.getByRole('region', { name: 'Chord chart' })).toHaveClass('chart-reading-surface');
     // Studio root wraps the reading workspace; the chart region itself is untouched.
     const studioRoot = screen.getByRole('heading', { name: 'Goodness of God', level: 1 }).closest('.studio-page');
-    expect(studioRoot).toHaveClass('studio-song');
+    expect(studioRoot).toHaveClass('studio-song', 'signature-reader');
     expect(studioRoot?.querySelector('.chart-reading-surface')).not.toBeNull();
     // Identity and performance metadata stay outside the chart surface.
     const chartRegion = screen.getByRole('region', { name: 'Chord chart' });
@@ -197,6 +197,30 @@ describe('SongView chord-reading workspace', () => {
     expect(roadmap).toHaveTextContent('REPEAT VERSE 1');
   });
 
+  it('preserves a long title with parenthetical text as one heading', async () => {
+    const title = 'When the Morning Finds Us Still Singing (We Live in Hope)';
+    apiCall.mockImplementation((_method: string, path: string) =>
+      Promise.resolve(path.endsWith('/versions') || path.endsWith('/corrections') ? [] : { ...song, title }),
+    );
+
+    render(<SongView songId={7} navigate={vi.fn()} />);
+    const heading = await screen.findByRole('heading', { name: title, level: 1 });
+    expect(heading.textContent).toBe(title);
+    expect(heading.children).toHaveLength(0);
+  });
+
+  it('shows a conventional arrangement separately and retains the full accessible title', async () => {
+    const title = 'When the Morning Finds Us Still Singing (Rehearsal Arrangement)';
+    apiCall.mockImplementation((method: string, path: string) => {
+      expect(method).toBe('GET');
+      return Promise.resolve(path.endsWith('/versions') || path.endsWith('/corrections') ? [] : { ...song, title });
+    });
+    render(<SongView songId={7} navigate={vi.fn()} />);
+    const heading = await screen.findByRole('heading', { name: title, level: 1 });
+    expect(heading).toHaveTextContent(/^When the Morning Finds Us Still Singing$/);
+    expect(screen.getByText('Rehearsal Arrangement')).toHaveClass('song-view-arrangement');
+  });
+
   it('jumps within the chart surface when that surface owns scrolling', async () => {
     apiCall.mockImplementation((_method: string, path: string) => {
       if (path.endsWith('/versions')) return Promise.resolve([]);
@@ -207,7 +231,14 @@ describe('SongView chord-reading workspace', () => {
       });
     });
 
-    render(<SongView songId={7} navigate={vi.fn()} />);
+    render(
+      <>
+        <div className="chord-sheet" aria-hidden="true">
+          <div className="label">VERSE 1</div>
+        </div>
+        <SongView songId={7} navigate={vi.fn()} />
+      </>,
+    );
 
     const surface = await screen.findByRole('region', { name: 'Chord chart' });
     const target = surface.querySelector('.label') as HTMLElement;

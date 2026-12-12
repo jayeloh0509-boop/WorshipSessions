@@ -16,11 +16,13 @@ import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
 import { SuggestedSongs } from '../components/SuggestedSongs';
 import { recordSongOpened } from '../lib/songActivity';
+import { splitSongTitle } from '../lib/songTitle';
 import { MusicianTools } from '../components/MusicianTools';
 import { renderChordPro, songHasKey, autoFit, isSectionLabel, getKeyShortcut } from '../lib/chords';
 import { extractChordNames, simplifyChordPro } from '../lib/musician-tools';
 import { languageName } from '../lib/languages';
 import type { Song, SongVersion, Correction } from '../types';
+import '../styles/signature-reader.css';
 
 function extractRoadmap(content: string): string[] {
   const seen = new Set<string>();
@@ -80,6 +82,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
   }, [song, songId, apiCall, user]);
 
   const content = song?.content || '';
+  const displayTitle = splitSongTitle(song?.title ?? '');
   const keyShortcut = useMemo(() => getKeyShortcut(content), [content]);
   const chord = useChordRenderer(content);
   const fontScale = useFontScale();
@@ -99,6 +102,11 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const [autoFitResult, setAutoFitResult] = useState<{ fontSize: number; twoCol: boolean } | null>(null);
   const autoFitTimer = useRef<number | null>(null);
   const chartScrollRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const resolvedSongId = song?.id;
+  useEffect(() => {
+    if (resolvedSongId === songId) headingRef.current?.focus({ preventScroll: true });
+  }, [resolvedSongId, songId]);
   const autoScroll = useAutoScroll(true, chartScrollRef, 1.5);
 
   const scheduleAutoFit = useCallback(() => {
@@ -163,14 +171,15 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const songChords = useMemo(() => extractChordNames(displayContent), [displayContent]);
 
   const jumpToSection = (section: string) => {
+    const chartSurface = chartScrollRef.current;
+    if (!chartSurface) return;
     const wanted = section.toLowerCase();
-    const target = Array.from(document.querySelectorAll('.chord-sheet .label, .chord-sheet .section-label')).find(
+    const target = Array.from(chartSurface.querySelectorAll('.chord-sheet .label, .chord-sheet .section-label')).find(
       (node) => node.textContent?.trim().replace(/:$/, '').toLowerCase() === wanted,
     );
     if (!target) return;
 
-    const chartSurface = chartScrollRef.current;
-    if (chartSurface && chartSurface.scrollHeight > chartSurface.clientHeight) {
+    if (chartSurface.scrollHeight > chartSurface.clientHeight) {
       const top =
         chartSurface.scrollTop + target.getBoundingClientRect().top - chartSurface.getBoundingClientRect().top - 16;
       chartSurface.scrollTo({ top, behavior: 'smooth' });
@@ -291,7 +300,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
   if (!song) return <Loading />;
 
   return (
-    <div className="studio-page studio-song" lang={song.language || undefined}>
+    <div className="studio-page studio-song signature-reader" lang={song.language || undefined}>
       <div className="song-view-header">
         <div className="song-view-nav">
           <button
@@ -330,7 +339,17 @@ export function SongView({ songId, navigate }: SongViewProps) {
         <div className="song-view-identity song-view-identity-clean">
           <div className="song-view-heading">
             <div className="song-view-eyebrow">Song chart</div>
-            <h1 className="song-view-title">{song.title}</h1>
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="song-view-title"
+              aria-label={displayTitle.arrangement ? song.title : undefined}
+            >
+              {displayTitle.title}
+            </h1>
+            {displayTitle.arrangement && (
+              <div className="song-view-artist song-view-arrangement">{displayTitle.arrangement}</div>
+            )}
             {song.artist && <div className="song-view-artist">{song.artist}</div>}
           </div>
           <div className="song-view-performance-summary" aria-label="Performance details">
@@ -452,6 +471,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
           }
           onToggleMore={() => setSecondaryControlsOpen((open) => !open)}
           moreControlsOpen={secondaryControlsOpen}
+          displayDisclosure
         />
       </div>
 
@@ -464,86 +484,95 @@ export function SongView({ songId, navigate }: SongViewProps) {
         />
       </div>
 
-      {roadmap.length > 0 && (
-        <nav className="song-roadmap" aria-label="Song sections">
-          <label htmlFor="song-section-jump">Sections</label>
-          <select
-            id="song-section-jump"
-            className="song-section-select"
-            value={selectedSection}
-            onChange={(event) => {
-              const section = event.target.value;
-              setSelectedSection(section);
-              if (section) jumpToSection(section);
-            }}
-            aria-label="Jump to song section"
-          >
-            <option value="">Jump to…</option>
-            {roadmap.map((section) => (
-              <option key={section} value={section}>
-                {section}
-              </option>
-            ))}
-          </select>
-          <div className="song-roadmap-chips">
-            {roadmap.map((section) => (
-              <button key={section} className="song-roadmap-item" type="button" onClick={() => jumpToSection(section)}>
-                {section}
-              </button>
-            ))}
-          </div>
-        </nav>
-      )}
+      <div className="signature-reader-work">
+        {roadmap.length > 0 && (
+          <nav className="song-roadmap" aria-label="Song sections">
+            <label htmlFor="song-section-jump">Sections</label>
+            <select
+              id="song-section-jump"
+              className="song-section-select"
+              value={selectedSection}
+              onChange={(event) => {
+                const section = event.target.value;
+                setSelectedSection(section);
+                if (section) jumpToSection(section);
+              }}
+              aria-label="Jump to song section"
+            >
+              <option value="">Jump to…</option>
+              {roadmap.map((section) => (
+                <option key={section} value={section}>
+                  {section}
+                </option>
+              ))}
+            </select>
+            <div className="song-roadmap-chips">
+              {roadmap.map((section) => (
+                <button
+                  key={section}
+                  className="song-roadmap-item"
+                  type="button"
+                  onClick={() => jumpToSection(section)}
+                >
+                  {section}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
 
-      <div className="song-autoscroll" role="group" aria-label="Song auto-scroll">
-        <button
-          type="button"
-          className={`song-autoscroll-toggle${autoScroll.running ? ' active' : ''}`}
-          onClick={autoScroll.toggle}
-          aria-label={autoScroll.running ? 'Pause song auto-scroll' : 'Start song auto-scroll'}
-          aria-pressed={autoScroll.running}
-          disabled={autoScroll.reducedMotion}
-          aria-describedby={autoScroll.reducedMotion ? 'song-autoscroll-motion-help' : undefined}
-        >
-          <span aria-hidden="true">{autoScroll.running ? 'Ⅱ' : '▶'}</span>
-          {autoScroll.running ? 'Pause' : 'Auto-scroll'}
-        </button>
-        <div className="song-autoscroll-speed" role="group" aria-label="Auto-scroll speed">
-          <button
-            type="button"
-            onClick={() => autoScroll.setSpeed(autoScroll.speed - 0.1)}
-            disabled={autoScroll.reducedMotion || autoScroll.speed <= 0.1}
-            aria-label="Decrease auto-scroll speed"
-          >
-            −
-          </button>
-          <span aria-live="polite">{autoScroll.speed.toFixed(1)}×</span>
-          <button
-            type="button"
-            onClick={() => autoScroll.setSpeed(autoScroll.speed + 0.1)}
-            disabled={autoScroll.reducedMotion || autoScroll.speed >= 1.5}
-            aria-label="Increase auto-scroll speed"
-          >
-            +
-          </button>
+        <div className="signature-reader-main">
+          <div className="song-autoscroll" role="group" aria-label="Song auto-scroll">
+            <button
+              type="button"
+              className={`song-autoscroll-toggle${autoScroll.running ? ' active' : ''}`}
+              onClick={autoScroll.toggle}
+              aria-label={autoScroll.running ? 'Pause song auto-scroll' : 'Start song auto-scroll'}
+              aria-pressed={autoScroll.running}
+              disabled={autoScroll.reducedMotion}
+              aria-describedby={autoScroll.reducedMotion ? 'song-autoscroll-motion-help' : undefined}
+            >
+              <span aria-hidden="true">{autoScroll.running ? 'Ⅱ' : '▶'}</span>
+              {autoScroll.running ? 'Pause' : 'Auto-scroll'}
+            </button>
+            <div className="song-autoscroll-speed" role="group" aria-label="Auto-scroll speed">
+              <button
+                type="button"
+                onClick={() => autoScroll.setSpeed(autoScroll.speed - 0.1)}
+                disabled={autoScroll.reducedMotion || autoScroll.speed <= 0.1}
+                aria-label="Decrease auto-scroll speed"
+              >
+                −
+              </button>
+              <span aria-live="polite">{autoScroll.speed.toFixed(1)}×</span>
+              <button
+                type="button"
+                onClick={() => autoScroll.setSpeed(autoScroll.speed + 0.1)}
+                disabled={autoScroll.reducedMotion || autoScroll.speed >= 1.5}
+                aria-label="Increase auto-scroll speed"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {autoScroll.reducedMotion && (
+            <p className="song-autoscroll-help" id="song-autoscroll-motion-help" role="status">
+              {t('song.autoScrollReducedMotion', 'Auto-scroll is off because Reduce Motion is enabled.')}
+            </p>
+          )}
+
+          <section className="chart-reading-surface" aria-label="Chord chart" ref={chartScrollRef} tabIndex={0}>
+            <ChordSheet
+              html={renderedHtml}
+              twoCol={autoFitResult?.twoCol ?? preferences.twoCol}
+              fontSize={autoFitResult?.fontSize ?? preferences.fontSize}
+              autoFit={preferences.autoFit}
+              tone={preferences.chartTone}
+            />
+          </section>
         </div>
       </div>
-
-      {autoScroll.reducedMotion && (
-        <p className="song-autoscroll-help" id="song-autoscroll-motion-help" role="status">
-          {t('song.autoScrollReducedMotion', 'Auto-scroll is off because Reduce Motion is enabled.')}
-        </p>
-      )}
-
-      <section className="chart-reading-surface" aria-label="Chord chart" ref={chartScrollRef}>
-        <ChordSheet
-          html={renderedHtml}
-          twoCol={autoFitResult?.twoCol ?? preferences.twoCol}
-          fontSize={autoFitResult?.fontSize ?? preferences.fontSize}
-          autoFit={preferences.autoFit}
-          tone={preferences.chartTone}
-        />
-      </section>
 
       {(song.tags || song.youtube_url) && (
         <div className="song-view-meta song-view-meta-bottom">
@@ -562,10 +591,14 @@ export function SongView({ songId, navigate }: SongViewProps) {
       )}
 
       {user && song.id === songId && song.visibility === 'public' && song.status === 'active' && (
-        <SuggestedSongs key={songId} songId={songId} onOpen={(id) => {
-          recordSongOpened(String(user.id), id);
-          navigate('song-view', { id: String(id) });
-        }} />
+        <SuggestedSongs
+          key={songId}
+          songId={songId}
+          onOpen={(id) => {
+            recordSongOpened(String(user.id), id);
+            navigate('song-view', { id: String(id) });
+          }}
+        />
       )}
 
       {/* Corrections section */}
