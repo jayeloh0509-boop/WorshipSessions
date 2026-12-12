@@ -15,6 +15,7 @@ import { CorrectionView } from './views/CorrectionView';
 import { AuthView } from './views/AuthView';
 import { SetlistsView } from './views/SetlistsView';
 import { PublicSetlistsView } from './views/PublicSetlistsView';
+import { SharedSetlistView } from './views/SharedSetlistView';
 import { SetlistEditView } from './views/SetlistEditView';
 import { SetlistPlayView } from './views/SetlistPlayView';
 import { AdminView } from './views/AdminView';
@@ -56,6 +57,8 @@ export function parseHash(): Route {
   if (hash === 'my-songs') return { view: 'my-songs', params: {} };
   if (hash === 'song-requests') return { view: 'song-requests', params: {} };
   if (hash === 'source' || hash === 'about') return { view: 'source', params: {} };
+  const sharedMatch = hash.match(/^setlist\/(\d+)\/shared$/);
+  if (sharedMatch) return { view: 'setlist-shared', params: { id: sharedMatch[1] } };
 
   // #tools and #tools/<slug>; unknown tool slugs fall back to the launcher
   if (hash === 'tools') return { view: 'tools', params: {} };
@@ -205,7 +208,9 @@ export function App() {
     if (view === 'song-view' && params.id) location.hash = `#song/${params.id}`;
     else if (view === 'tools') location.hash = '#tools';
     else if (TOOL_HASHES[view]) location.hash = TOOL_HASHES[view];
-    else if (view === 'setlist-edit' && params.id) {
+    else if (view === 'setlist-shared' && params.id) {
+      location.hash = `#setlist/${params.id}/shared`;
+    } else if (view === 'setlist-edit' && params.id) {
       location.hash = `#setlist/${params.id}`;
     } else if (view === 'setlist-play' && params.id) {
       let h = `#setlist/${params.id}/play`;
@@ -225,7 +230,9 @@ export function App() {
     return (
       <>
         <main id="app">
-          {route.view === 'source' ? <SourceView navigate={navigate} /> : <AuthView navigate={navigate} successView={authSuccessView} />}
+          {route.view === 'source' ? <SourceView navigate={navigate} /> : (
+            <AuthView navigate={route.view === 'setlist-shared' ? () => navigate(route.view, route.params) : navigate} successView={authSuccessView} />
+          )}
         </main>
         <Toast />
       </>
@@ -271,6 +278,8 @@ export function App() {
         return <SetlistsView navigate={navigate} />;
       case 'public-setlists':
         return <PublicSetlistsView navigate={navigate} />;
+      case 'setlist-shared':
+        return <SharedSetlistView key={params.id} setlistId={params.id} onBack={() => navigate('public-setlists')} />;
       case 'setlist-edit':
         return params.id ? (
           <SetlistEditView

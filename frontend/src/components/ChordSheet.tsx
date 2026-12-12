@@ -10,6 +10,7 @@ interface ChordSheetProps {
   autoFit?: boolean; // Kept for class naming if needed
   tone?: 'default' | 'paper' | 'dark';
   outputId?: string;
+  lyricsOnly?: boolean;
 }
 
 export function ChordSheet({
@@ -20,6 +21,7 @@ export function ChordSheet({
   autoFit,
   tone = 'dark',
   outputId = 'chord-output',
+  lyricsOnly = false,
 }: ChordSheetProps) {
   // Manual/Legacy Scaling Logic
   const manualScale = fontScaleValue(fontSize || 0);
@@ -27,7 +29,7 @@ export function ChordSheet({
   const markup = useMemo(() => ({ __html: html }), [html]);
   useLayoutEffect(() => {
     const root = output.current;
-    if (!root) return;
+    if (!root || lyricsOnly) return;
     const layout = () => layoutDenseChordWords(root);
     layout();
     let width = root.getBoundingClientRect().width;
@@ -48,7 +50,7 @@ export function ChordSheet({
       window.removeEventListener('resize', layout);
       document.fonts?.removeEventListener('loadingdone', layout);
     };
-  }, [html, manualScale, lineSpacing, tone, twoCol, autoFit]);
+  }, [html, manualScale, lineSpacing, tone, twoCol, autoFit, lyricsOnly]);
 
   const style = {
     ...(manualScale ? { '--font-scale': String(manualScale) } : {}),
@@ -72,7 +74,7 @@ export function ChordSheet({
 
   return (
     <div className={cls} style={style}>
-      <div ref={output} id={outputId} className="chord-output" dangerouslySetInnerHTML={markup} />
+      <div key={lyricsOnly ? 'lyrics' : 'chords'} ref={output} id={outputId} className="chord-output" dangerouslySetInnerHTML={markup} />
     </div>
   );
 }

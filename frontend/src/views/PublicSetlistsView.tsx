@@ -161,7 +161,7 @@ export function PublicSetlistsView({ navigate }: PublicSetlistsViewProps) {
               <SetlistCard
                 key={sl.id}
                 setlist={sl}
-                onClick={() => navigate('setlist-edit', { id: String(sl.id) })}
+                onClick={() => navigate('setlist-shared', { id: String(sl.id) })}
                 showUsername
               />
             ))}

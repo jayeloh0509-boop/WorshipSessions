@@ -424,7 +424,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const copyShareLink = () => {
-    const url = window.location.origin + window.location.pathname + `#setlist/${setlistId}`;
+    const url = window.location.origin + window.location.pathname + `#setlist/${setlistId}/shared`;
     navigator.clipboard
       .writeText(url)
       .then(() => toast(t('setlist.linkCopied') || 'Link copied to clipboard', 'success'))

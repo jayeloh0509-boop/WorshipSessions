@@ -108,7 +108,7 @@ export function Nav({ view, navigate }: NavProps) {
   const themeIconHtml = theme === 'light' ? '&#9790;' : '&#9788;';
 
   const songsActive = view === 'browse' || view === 'my-songs' ? ' active' : '';
-  const setlistActive = ['setlists', 'setlist-edit', 'setlist-play', 'public-setlists'].includes(view) ? ' active' : '';
+  const setlistActive = ['setlists', 'setlist-edit', 'setlist-play', 'setlist-shared', 'public-setlists'].includes(view) ? ' active' : '';
 
   // Tools row + disclosure toggle are sibling buttons (never nested interactive
   // elements); the toggle controls the submenu of direct tool links.

@@ -69,9 +69,9 @@ export function layoutDenseChordWords(root: ParentNode) {
     word.append(guides);
   }
 
-  // Allow a longer chord to hang over the next lyric word. Wrap at the
-  // natural lyric width, then keep that layout only where the actual labels
-  // have room. Dense rows retain the original spacing and syllable guides.
+  // Let longer chords overhang where there is room. Keep the lyric anchors
+  // fixed, but restore the original width of individual columns when needed.
+  // Instrumental rows and dense syllable guides keep their own layout.
   const compactRows = [...root.querySelectorAll<HTMLElement>('.row:not(.row-instrumental, .section-row)')]
     .filter((row) => !row.querySelector('[data-bar]'))
     .flatMap((row) => {
@@ -93,20 +93,34 @@ export function layoutDenseChordWords(root: ParentNode) {
     }
   }
 
-  const unsafeRows = compactRows.filter(({ row, labels }) => {
-    const { right } = row.getBoundingClientRect();
-    let previous: { top: number; right: number } | undefined;
-    return labels.some((label) => {
-      range.selectNodeContents(label);
-      const ink = range.getBoundingClientRect();
-      const top = label.getBoundingClientRect().top;
-      const collision = previous && Math.abs(previous.top - top) <= 1 && previous.right > ink.left - LABEL_GUTTER;
-      previous = { top, right: ink.right };
-      return ink.right > right + 0.5 || collision;
+  // Restoring one column may move a word onto the next visual line. Recheck
+  // only affected rows after each batch of writes, using fresh line positions.
+  let pending = compactRows;
+  while (pending.length) {
+    const repairs = pending.flatMap((entry) => {
+      const { row, labels } = entry;
+      const { right } = row.getBoundingClientRect();
+      let previous: { top: number; right: number } | undefined;
+      let lastCompact: HTMLElement | undefined;
+      for (const label of labels) {
+        range.selectNodeContents(label);
+        const ink = range.getBoundingClientRect();
+        const top = label.getBoundingClientRect().top;
+        const sameLine = previous && Math.abs(previous.top - top) <= 1;
+        if (!sameLine) lastCompact = undefined;
+        // Widening the current label cannot move its own anchor away from a
+        // preceding label. Restore the preceding compact column first.
+        if (sameLine && previous && previous.right > ink.left - LABEL_GUTTER && lastCompact) {
+          return [{ entry, column: lastCompact }];
+        }
+        const column = label.parentElement;
+        if (column?.classList.contains('column-lyric-width')) lastCompact = column;
+        if (ink.right > right + 0.5 && lastCompact) return [{ entry, column: lastCompact }];
+        previous = { top, right: ink.right };
+      }
+      return [];
     });
-  });
-
-  for (const { updates } of unsafeRows) {
-    updates.forEach(restore);
+    for (const { column } of repairs) restore(column);
+    pending = repairs.map(({ entry }) => entry);
   }
 }

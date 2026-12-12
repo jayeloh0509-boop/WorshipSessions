@@ -24,6 +24,7 @@ vi.mock('../views/AuthView', () => ({
 vi.mock('../views/BrowseView', () => ({ BrowseView: () => <div>Song library</div> }));
 vi.mock('../views/MySongsView', () => ({ MySongsView: () => <div data-testid="my-songs-view">My Songs</div> }));
 vi.mock('../views/SetlistPlayView', () => ({ SetlistPlayView: () => <div>Setlist player</div> }));
+vi.mock('../views/SharedSetlistView', () => ({ SharedSetlistView: ({ setlistId }: { setlistId: string }) => <div>Shared setlist {setlistId}</div> }));
 vi.mock('../lib/api', () => ({ api: vi.fn(() => Promise.resolve({ demoMode: false })) }));
 
 import { App } from '../App';
@@ -75,6 +76,17 @@ describe('App authentication gate', () => {
     authState.user = { id: 2, username: 'member', role: 'user' };
     rerender(<App />);
     expect(screen.getByTestId('my-songs-view')).toBeInTheDocument();
+  });
+
+  it('preserves a shared setlist link through sign-in', async () => {
+    location.hash = '#setlist/42/shared';
+    const { rerender } = render(<App />);
+    expect(screen.queryByText('Shared setlist 42')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }));
+    authState.user = { id: 2, username: 'member', role: 'user' };
+    rerender(<App />);
+    expect(await screen.findByText('Shared setlist 42')).toBeInTheDocument();
+    expect(location.hash).toBe('#setlist/42/shared');
   });
 
   it('keeps the setlist player edge-to-edge without the desktop navigation offset', () => {
