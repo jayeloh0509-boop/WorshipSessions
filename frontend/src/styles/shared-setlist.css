@@ -125,6 +125,43 @@
   margin-top: 0.75rem;
 }
 
+.shared-setlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.shared-setlist-controls[open] {
+  flex: 1 1 100%;
+}
+
+.shared-setlist-controls summary {
+  display: list-item;
+  cursor: pointer;
+}
+
+.shared-setlist-tools {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.shared-setlist-tools [role='group'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.shared-setlist-actions :is(button, summary) {
+  min-height: 42px;
+}
+
 @media (max-width: 600px) {
   .shared-setlist-mode {
     width: 100%;

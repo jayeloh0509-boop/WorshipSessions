@@ -3,7 +3,8 @@ import { ChordSheet } from '../components/ChordSheet';
 import { Loading } from '../components/Loading';
 import { useApi } from '../hooks/useApi';
 import { useToast } from '../context/ToastContext';
-import { getSongKey, renderChordPro } from '../lib/chords';
+import { clampFontSize, getSongKey, renderChordPro, songHasKey } from '../lib/chords';
+import { normalizeTransposeOffset } from '../lib/keys';
 import type { Setlist, SetlistEntry } from '../types';
 import '../styles/shared-setlist.css';
 
@@ -12,13 +13,20 @@ const unavailable = (entry: SetlistEntry) => entry.is_missing || entry.is_privat
 const displayKey = (entry: SetlistEntry) =>
   unavailable(entry) ? '' : entry.performance_key || getSongKey(chartContent(entry), entry.transpose);
 
-export function SharedSetlistView({ setlistId, onBack }: { setlistId: string; onBack: () => void }) {
+export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
+  setlistId: string;
+  onBack: () => void;
+  onOpenPlayer?: (index: number) => void;
+}) {
   const api = useApi();
   const toast = useToast();
   const [result, setResult] = useState<{ setlist: Setlist | null; error: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [index, setIndex] = useState(0);
   const [lyricsOnly, setLyricsOnly] = useState(false);
+  const [fontSize, setFontSize] = useState(0);
+  const [transpositions, setTranspositions] = useState<Record<number, number>>({});
+  const [notation, setNotation] = useState<boolean | null>(null);
   const reader = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -33,8 +41,13 @@ export function SharedSetlistView({ setlistId, onBack }: { setlistId: string; on
   const entries = setlist?.entries;
   const keys = useMemo(() => entries?.map(displayKey) ?? [], [entries]);
   const selected = entries?.[index];
-  const html = useMemo(() => selected && !unavailable(selected)
-    ? renderChordPro(chartContent(selected), selected.transpose, !!selected.nashville) : '', [selected]);
+  const content = selected && !unavailable(selected) ? chartContent(selected) : '';
+  const shift = transpositions[index] ?? 0;
+  const transpose = (selected?.transpose ?? 0) + shift;
+  const hasKey = content !== '' && songHasKey(content, transpose);
+  const numbers = hasKey && (notation ?? !!selected?.nashville);
+  const key = selected && content ? shift ? getSongKey(content, transpose) : keys[index] : '';
+  const html = useMemo(() => content ? renderChordPro(content, transpose, numbers) : '', [content, transpose, numbers]);
 
   const select = (next: number) => {
     if (!entries?.[next] || next === index) return;
@@ -96,9 +109,32 @@ export function SharedSetlistView({ setlistId, onBack }: { setlistId: string; on
                   </div>}
                 </div>
                 {unavailable(selected) ? <p className="shared-setlist-empty">This chart is unavailable in the shared view.</p> : (
-                  <div className={`chart-reading-surface shared-setlist-chart${lyricsOnly ? ' shared-setlist-lyrics-only' : ''}`}>
-                    <ChordSheet html={html} lyricsOnly={lyricsOnly} outputId="shared-setlist-chart" />
-                  </div>
+                  <>
+                    <div className="shared-setlist-actions">
+                      <details className="shared-setlist-controls">
+                        <summary className="btn btn-ghost btn-sm">Chart controls{!lyricsOnly && key ? ` · ${key}` : ''}</summary>
+                        <div className="shared-setlist-tools">
+                          <div role="group" aria-label="Text size">
+                            <span>Text size</span>
+                            <button type="button" className="btn btn-ghost btn-sm" aria-label="Decrease text size" disabled={fontSize === clampFontSize(fontSize - 1)} onClick={() => setFontSize(clampFontSize(fontSize - 1))}>A−</button>
+                            <button type="button" className="btn btn-ghost btn-sm" aria-label="Increase text size" disabled={fontSize === clampFontSize(fontSize + 1)} onClick={() => setFontSize(clampFontSize(fontSize + 1))}>A+</button>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFontSize(0)}>Reset size</button>
+                          </div>
+                          {!lyricsOnly && <div role="group" aria-label="Transpose chart">
+                            <span aria-live="polite">{key ? `Key ${key}` : 'Transpose'}</span>
+                            <button type="button" className="btn btn-ghost btn-sm" aria-label="Transpose down a semitone" onClick={() => setTranspositions({ ...transpositions, [index]: normalizeTransposeOffset(shift - 1) })}>−½</button>
+                            <button type="button" className="btn btn-ghost btn-sm" aria-label="Transpose up a semitone" onClick={() => setTranspositions({ ...transpositions, [index]: normalizeTransposeOffset(shift + 1) })}>+½</button>
+                            <button type="button" className="btn btn-ghost btn-sm" disabled={!shift} onClick={() => setTranspositions({ ...transpositions, [index]: 0 })}>Reset key</button>
+                          </div>}
+                          {!lyricsOnly && hasKey && <button type="button" className="btn btn-ghost btn-sm" aria-pressed={numbers} onClick={() => setNotation(!numbers)}>Nashville numbers</button>}
+                        </div>
+                      </details>
+                      {onOpenPlayer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenPlayer(index)}>Open full player</button>}
+                    </div>
+                    <div className={`chart-reading-surface shared-setlist-chart${lyricsOnly ? ' shared-setlist-lyrics-only' : ''}`}>
+                      <ChordSheet html={html} fontSize={fontSize} lyricsOnly={lyricsOnly} outputId="shared-setlist-chart" />
+                    </div>
+                  </>
                 )}
                 <nav aria-label="Setlist playback order" className="shared-setlist-step">
                   <button className="btn btn-ghost" disabled={index === 0} onClick={() => select(index - 1)}>← Previous</button>

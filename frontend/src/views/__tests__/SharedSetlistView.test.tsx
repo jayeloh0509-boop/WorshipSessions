@@ -41,6 +41,35 @@ describe('read-only shared setlist', () => {
     expect(api.mock.calls).toEqual([['GET', '/api/setlists/public/42']]);
   });
 
+  it('adjusts the chart locally and opens the player on the selected song', async () => {
+    api.mockResolvedValue(fixture);
+    const openPlayer = vi.fn();
+    render(<SharedSetlistView setlistId="42" onBack={vi.fn()} onOpenPlayer={openPlayer} />);
+    await screen.findByRole('heading', { name: 'Opening song' });
+    const chord = () => document.querySelector('#shared-setlist-chart .chord:not(:empty)');
+    const scale = () => document.querySelector<HTMLElement>('.shared-setlist-chart > div')?.style.getPropertyValue('--font-scale');
+    const baseScale = scale();
+    fireEvent.click(screen.getByText(/Chart controls/));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase text size' }));
+    expect(scale()).not.toEqual(baseScale);
+    fireEvent.click(screen.getByRole('button', { name: 'Transpose up a semitone' }));
+    expect(chord()?.textContent).toMatch(/^(D♯|D#|E♭|Eb)$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Nashville numbers' }));
+    expect(chord()).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Nashville numbers' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(chord()).toHaveTextContent('G');
+    fireEvent.click(screen.getByRole('button', { name: 'Open full player' }));
+    expect(openPlayer).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole('button', { name: /Previous/ }));
+    expect(chord()?.textContent).toMatch(/^(D♯|D#|E♭|Eb)$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset key' }));
+    expect(chord()).toHaveTextContent(/^D$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset size' }));
+    expect(scale()).toEqual(baseScale);
+    expect(api.mock.calls).toEqual([['GET', '/api/setlists/public/42']]);
+  });
+
   it('does not fall back to the editor or private setlist endpoint on a 404', async () => {
     api.mockRejectedValue(new Error('Setlist not found'));
     render(<SharedSetlistView setlistId="42" onBack={vi.fn()} />);

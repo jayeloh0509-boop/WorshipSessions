@@ -279,7 +279,7 @@ export function App() {
       case 'public-setlists':
         return <PublicSetlistsView navigate={navigate} />;
       case 'setlist-shared':
-        return <SharedSetlistView key={params.id} setlistId={params.id} onBack={() => navigate('public-setlists')} />;
+        return <SharedSetlistView key={params.id} setlistId={params.id} onBack={() => navigate('public-setlists')} onOpenPlayer={(index) => navigate('setlist-play', { id: params.id, index: String(index) })} />;
       case 'setlist-edit':
         return params.id ? (
           <SetlistEditView
