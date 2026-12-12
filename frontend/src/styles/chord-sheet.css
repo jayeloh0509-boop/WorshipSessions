@@ -853,12 +853,23 @@
 
   .chart-reading-surface > .chord-sheet-wrap:not(.chord-sheet-paper),
   .chart-reading-surface > .chord-sheet-wrap.chord-sheet-paper {
-    padding: 24px clamp(18px, 5vw, 24px) 36px;
+    padding: 20px clamp(12px, 3.5vw, 24px) 30px;
   }
 
   .chart-reading-surface .chord-sheet-wrap:not(.chord-sheet-paper) .chord-sheet .chord,
   .chart-reading-surface .chord-sheet-wrap.chord-sheet-paper .chord-sheet .chord {
-    font-size: calc(0.94em * var(--font-scale, 1));
+    font-size: calc(0.78em * var(--font-scale, 1));
+    margin-bottom: 0.18rem;
+    letter-spacing: 0;
+  }
+
+  .chart-reading-surface .chord-sheet-wrap .chord-sheet .lyrics {
+    line-height: 1.4;
+    min-height: 1.4em;
+  }
+
+  .chart-reading-surface .chord-sheet-wrap .chord-sheet .lyrics:empty {
+    min-height: 0;
   }
 }
 

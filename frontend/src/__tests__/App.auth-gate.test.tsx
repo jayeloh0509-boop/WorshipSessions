@@ -11,6 +11,7 @@ vi.mock('../context/DemoContext', () => ({ useDemo: () => ({ setDemoMode: vi.fn(
 vi.mock('../components/Nav', () => ({ Nav: () => <div data-testid="navigation">Navigation</div> }));
 vi.mock('../components/DemoBanner', () => ({ DemoBanner: () => <div data-testid="demo-banner">Demo</div> }));
 vi.mock('../components/Toast', () => ({ Toast: () => <div data-testid="toast" /> }));
+vi.mock('../components/BuildStatus', () => ({ BuildStatus: () => null }));
 vi.mock('../views/AuthView', () => ({
   AuthView: ({ navigate, successView }: { navigate: (view: string) => void; successView?: string }) => (
     <div>
@@ -41,6 +42,16 @@ describe('App authentication gate', () => {
     expect(screen.queryByText('Song library')).not.toBeInTheDocument();
     expect(screen.queryByTestId('navigation')).not.toBeInTheDocument();
     expect(screen.queryByTestId('demo-banner')).not.toBeInTheDocument();
+  });
+
+  it.each(['#source', '#about'])('keeps source and attribution accessible without sign-in at %s', async (hash) => {
+    location.hash = hash;
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Source & license' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download WorshipSessions source code' })).toHaveAttribute('href', 'https://github.com/jayeloh0509-boop/WorshipSessions/archive/refs/heads/main.zip');
+    expect(screen.queryByText('Song library')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    await screen.findByText('Sign in or register');
   });
 
   it('renders the application for signed-in users', () => {

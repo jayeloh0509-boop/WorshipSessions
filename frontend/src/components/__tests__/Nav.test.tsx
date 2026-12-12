@@ -34,6 +34,8 @@ describe('Nav drawer', () => {
     expect(screen.getByText('Library')).toBeInTheDocument();
     expect(screen.getByText('Music tools')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Songs' })).toHaveClass('active');
+    expect(screen.queryByRole('button', { name: 'About WorshipSessions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Source & license' })).toBeInTheDocument();
   });
 
   it('keeps Tools collapsed by default away from tool pages', async () => {

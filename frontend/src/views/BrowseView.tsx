@@ -98,9 +98,7 @@ function SharedSongLibrary({ navigate }: BrowseViewProps) {
             <button className="btn" onClick={() => navigate('auth')}>
               {t('auth.signIn')}
             </button>
-            <button className="btn btn-ghost" onClick={() => navigate('about')}>
-              Learn more
-            </button>
+
           </div>
         </div>
       ) : (

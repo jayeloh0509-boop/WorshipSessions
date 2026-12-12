@@ -19,7 +19,7 @@ import { SetlistEditView } from './views/SetlistEditView';
 import { SetlistPlayView } from './views/SetlistPlayView';
 import { AdminView } from './views/AdminView';
 import { SettingsView } from './views/SettingsView';
-import { AboutView } from './views/AboutView';
+import { SourceView } from './views/SourceView';
 import { ToolsView } from './views/ToolsView';
 import { KeyFinderView } from './views/KeyFinderView';
 import { CapoCalculatorView } from './views/CapoCalculatorView';
@@ -55,6 +55,7 @@ export function parseHash(): Route {
 
   if (hash === 'my-songs') return { view: 'my-songs', params: {} };
   if (hash === 'song-requests') return { view: 'song-requests', params: {} };
+  if (hash === 'source' || hash === 'about') return { view: 'source', params: {} };
 
   // #tools and #tools/<slug>; unknown tool slugs fall back to the launcher
   if (hash === 'tools') return { view: 'tools', params: {} };
@@ -210,10 +211,10 @@ export function App() {
       let h = `#setlist/${params.id}/play`;
       if (params.index !== undefined) h += `/${params.index}`;
       location.hash = h;
-    } else if (view === 'my-songs' || view === 'song-requests') {
+    } else if (view === 'my-songs' || view === 'song-requests' || view === 'source') {
       history.replaceState(null, '', `${location.pathname}${location.search}#${view}`);
     } else if (
-      ['browse', 'setlists', 'admin', 'settings', 'auth', 'about', 'public-setlists'].includes(view)
+      ['browse', 'setlists', 'admin', 'settings', 'auth', 'public-setlists'].includes(view)
     ) {
       // Use replaceState to clear hash without triggering hashchange (which would race with the rAF setRoute above)
       history.replaceState(null, '', location.pathname + location.search);
@@ -224,7 +225,7 @@ export function App() {
     return (
       <>
         <main id="app">
-          <AuthView navigate={navigate} successView={authSuccessView} />
+          {route.view === 'source' ? <SourceView navigate={navigate} /> : <AuthView navigate={navigate} successView={authSuccessView} />}
         </main>
         <Toast />
       </>
@@ -315,8 +316,8 @@ export function App() {
       case 'settings':
         if (isAdmin) return <SettingsView />;
         return user ? <MySongsView navigate={navigate} /> : <BrowseView navigate={navigate} />;
-      case 'about':
-        return <AboutView navigate={navigate} />;
+      case 'source':
+        return <SourceView navigate={navigate} />;
       case 'tools':
         return <ToolsView navigate={navigate} />;
       case 'tools-key-finder':

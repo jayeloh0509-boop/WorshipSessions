@@ -289,7 +289,7 @@ export function Nav({ view, navigate }: NavProps) {
               </section>
             </div>
             <div className="nav-drawer-footer">
-              <button className={`nav-drawer-item${view === 'about' ? ' active' : ''}`} onClick={() => go('about')}>About WorshipSessions</button>
+              <button className={`nav-drawer-item${view === 'source' ? ' active' : ''}`} onClick={() => go('source')}>Source &amp; license</button>
               <button className="nav-drawer-item nav-drawer-theme" onClick={toggleTheme} title="Toggle theme">
                 <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: themeIconHtml }} /> Toggle theme
               </button>

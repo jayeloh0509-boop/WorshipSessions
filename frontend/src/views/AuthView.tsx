@@ -242,6 +242,7 @@ export function AuthView({ navigate, successView = 'browse' }: AuthViewProps) {
             )}
             {error && <div className="auth-error" role="alert">{error}</div>}
           </div>
+          <a className="btn btn-ghost btn-sm" href="#source">Source &amp; license</a>
         </section>
       </div>
     </div>
