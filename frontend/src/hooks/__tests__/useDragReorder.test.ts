@@ -1,6 +1,24 @@
 import { renderHook, act } from '@testing-library/react';
 import { useDragReorder } from '../useDragReorder';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+
+const hitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+afterEach(() => {
+  if (hitTest) Object.defineProperty(document, 'elementFromPoint', hitTest);
+  else Reflect.deleteProperty(document, 'elementFromPoint');
+});
+
+function pointer(type: string) {
+  const container = { setPointerCapture: vi.fn() };
+  return { isPrimary: true, button: 0, pointerId: 7, pointerType: type, clientX: 100, clientY: 200,
+    currentTarget: { closest: () => container } } as unknown as React.PointerEvent;
+}
+
+function hit(index: number) {
+  const row = document.createElement('div');
+  row.dataset.index = String(index);
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => row) });
+}
 
 describe('useDragReorder Hook', () => {
   it('initializes with the provided items', () => {
@@ -27,83 +45,94 @@ describe('useDragReorder Hook', () => {
     expect(result.current.items).toEqual(updatedItems);
   });
 
-  it('handles HTML5 desktop drag and drop events', () => {
+  it.each(['mouse', 'touch'])('previews %s movement and saves exactly once on release', (type) => {
     const onSave = vi.fn();
     const initialItems = ['A', 'B', 'C'];
     const { result } = renderHook(() => useDragReorder(initialItems, onSave));
 
-    // Enable dragging by simulating mouse down on drag handle
-    act(() => {
-      result.current.handleProps(0).onMouseDown();
-    });
-
-    // Start dragging index 0 ('A')
-    act(() => {
-      result.current.dragProps(0).onDragStart();
-    });
+    const event = pointer(type);
+    act(() => result.current.handleProps(0).onPointerDown(event));
+    expect(event.currentTarget.closest<HTMLElement>('[data-reorder-container]')?.setPointerCapture).toHaveBeenCalledWith(7);
     expect(result.current.draggedIdx).toBe(0);
 
-    // Drag over index 1 ('B')
+    hit(type === 'touch' ? 2 : 1);
+    act(() => result.current.containerProps.onPointerMove(event));
+    const expected = type === 'touch' ? ['B', 'C', 'A'] : ['B', 'A', 'C'];
+    expect(result.current.items).toEqual(expected);
+    expect(result.current.draggedIdx).toBe(type === 'touch' ? 2 : 1);
+    expect(document.elementFromPoint).toHaveBeenCalledWith(100, 200);
+    expect(onSave).not.toHaveBeenCalled();
     act(() => {
-      const mockEvent = { preventDefault: vi.fn() };
-      result.current.dragProps(1).onDragOver(mockEvent as unknown as React.DragEvent);
-    });
-
-    // Items should swap live in hook state
-    expect(result.current.items).toEqual(['B', 'A', 'C']);
-    expect(result.current.draggedIdx).toBe(1);
-
-    // End drag
-    act(() => {
-      result.current.dragProps(1).onDragEnd();
+      result.current.containerProps.onPointerUp(event);
+      result.current.containerProps.onPointerUp(event);
     });
 
     expect(result.current.draggedIdx).toBeNull();
-    expect(onSave).toHaveBeenCalledWith(['B', 'A', 'C']);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
-  it('handles touch events for mobile reordering', () => {
+  it.each(['cancel', 'Escape', 'lost capture'])('restores the draft on %s without saving', (method) => {
     const onSave = vi.fn();
     const initialItems = ['A', 'B', 'C'];
     const { result } = renderHook(() => useDragReorder(initialItems, onSave));
 
-    // Touch Start on index 0
-    act(() => {
-      result.current.handleProps(0).onTouchStart();
-    });
-    expect(result.current.draggedIdx).toBe(0);
-
-    // Touch Move over index 2 ('C')
-    const mockClosest = vi.fn().mockReturnValue({
-      getAttribute: (attr: string) => (attr === 'data-index' ? '2' : null),
-    });
-
-    document.elementFromPoint = vi.fn().mockReturnValue({
-      closest: mockClosest,
-    } as unknown as Element);
-
-    act(() => {
-      const mockEvent = {
-        touches: [{ clientX: 100, clientY: 200 }],
-        preventDefault: vi.fn(),
-        cancelable: true,
-      };
-      result.current.handleProps(0).onTouchMove(mockEvent as unknown as React.TouchEvent);
-    });
-
-    // Items should swap 'A' to index 2
+    const event = pointer('touch');
+    act(() => result.current.handleProps(0).onPointerDown(event));
+    hit(2);
+    act(() => result.current.containerProps.onPointerMove(event));
     expect(result.current.items).toEqual(['B', 'C', 'A']);
-    expect(result.current.draggedIdx).toBe(2);
-    expect(document.elementFromPoint).toHaveBeenCalledWith(100, 200);
-
-    // Touch End
     act(() => {
-      result.current.handleProps(0).onTouchEnd();
+      if (method === 'Escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      else if (method === 'lost capture') result.current.containerProps.onLostPointerCapture({ ...event, target: event.currentTarget });
+      else result.current.containerProps.onPointerCancel(event);
+      result.current.containerProps.onPointerUp(event);
     });
-
+    expect(result.current.items).toEqual(initialItems);
     expect(result.current.draggedIdx).toBeNull();
-    expect(onSave).toHaveBeenCalledWith(['B', 'C', 'A']);
+    expect(onSave).not.toHaveBeenCalled();
+  });
 
-    delete (document as unknown as Record<string, unknown>).elementFromPoint;
+  it('moves through the same save path from the keyboard', () => {
+    const onSave = vi.fn();
+    const initialItems = ['A', 'B', 'C'];
+    const { result } = renderHook(() => useDragReorder(initialItems, onSave));
+    const arrow = { key: 'ArrowDown', preventDefault: vi.fn() } as unknown as React.KeyboardEvent;
+    act(() => result.current.handleProps(0).onKeyDown(arrow));
+    expect(arrow.preventDefault).toHaveBeenCalled();
+    expect(result.current.items).toEqual(['B', 'A', 'C']);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(['B', 'A', 'C']);
+  });
+
+  it('discards an active draft when authoritative entries change', () => {
+    const onSave = vi.fn();
+    const { result, rerender } = renderHook(({ items }) => useDragReorder(items, onSave), { initialProps: { items: ['A', 'B', 'C'] } });
+    const event = pointer('mouse');
+    act(() => result.current.handleProps(0).onPointerDown(event));
+    hit(2);
+    act(() => result.current.containerProps.onPointerMove(event));
+    expect(result.current.items).toEqual(['B', 'C', 'A']);
+    rerender({ items: ['C', 'A'] });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      result.current.containerProps.onPointerUp(event);
+    });
+    expect(result.current.items).toEqual(['C', 'A']);
+    expect(result.current.draggedIdx).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a rejected order when the current drag already matches the rollback', () => {
+    const onSave = vi.fn();
+    const { result, rerender } = renderHook(({ items }) => useDragReorder(items, onSave), { initialProps: { items: ['B', 'A', 'C'] } });
+    const event = pointer('mouse');
+    act(() => result.current.handleProps(0).onPointerDown(event));
+    hit(1);
+    act(() => result.current.containerProps.onPointerMove(event));
+    expect(result.current.items).toEqual(['A', 'B', 'C']);
+    rerender({ items: ['A', 'B', 'C'] });
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(result.current.items).toEqual(['A', 'B', 'C']);
+    expect(result.current.draggedIdx).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

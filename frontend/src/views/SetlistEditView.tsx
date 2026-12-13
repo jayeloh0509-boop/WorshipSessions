@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { useApi } from '../hooks/useApi';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -10,17 +10,26 @@ import { SongPicker } from '../components/SongPicker';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
 import { SetlistEntryCard } from '../components/SetlistEntryCard';
-import type { Setlist, SongListItem } from '../types';
+import type { Setlist, SetlistEntry, SongListItem } from '../types';
 import { useDragReorder } from '../hooks/useDragReorder';
 import { getSongKey } from '../lib/chords';
 import { getTransposeForKeyTarget, normalizeTransposeOffset } from '../lib/keys';
+import '../styles/signature-setlist-workspace.css';
+import '../styles/signature-setlist-refined.css';
 
 interface SetlistEditViewProps {
   setlistId: number | string;
   navigate: (view: string, params?: Record<string, string>) => void;
 }
 
-export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
+// An order write can outlive the editor. A reopened editor must read after it drains.
+const pendingOrders = new Map<number | string, { done: Promise<void>; queued: SetlistEntry[] | null }>();
+
+export function SetlistEditView(props: SetlistEditViewProps) {
+  return <SetlistEditor key={props.setlistId} {...props} />;
+}
+
+function SetlistEditor({ setlistId, navigate }: SetlistEditViewProps) {
   const apiCall = useApi();
   const { user } = useAuth();
   const { t } = useI18n();
@@ -46,6 +55,9 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const [rehearsalNotes, setRehearsalNotes] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
+  const [orderStatus, setOrderStatus] = useState('');
+  const mounted = useRef(false);
+
 
   const load = useCallback(async () => {
     if (isLocal) {
@@ -72,6 +84,8 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     }
 
     try {
+      await pendingOrders.get(setlistId)?.done;
+      if (!mounted.current) return;
       let sl: Setlist;
       if (user) {
         try {
@@ -86,26 +100,24 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
       } else {
         sl = await apiCall<Setlist>('GET', `/api/setlists/public/${setlistId}`);
       }
+      if (!mounted.current) return;
       setSetlist(sl);
       setRehearsalNotes(sl.rehearsal_notes || '');
       location.hash = `#setlist/${setlistId}`;
     } catch (e) {
+      if (!mounted.current) return;
       toast((e as Error).message, 'error');
       navigate(user ? 'setlists' : 'public-setlists');
     }
   }, [apiCall, toast, navigate, setlistId, user, isLocal, getOne]);
 
   useEffect(() => {
-    load();
+    mounted.current = true;
+    void load();
+    return () => { mounted.current = false; };
   }, [load]);
 
-  const {
-    items: reorderedEntries,
-    setItems: setReorderedEntries,
-    dragProps,
-    handleProps,
-    draggedIdx,
-  } = useDragReorder(setlist?.entries || [], async (newEntries) => {
+  const saveOrder = async (newEntries: SetlistEntry[]) => {
     if (!setlist) return;
 
     // Update React state first
@@ -129,17 +141,50 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
         section_name: e.section_name,
       }));
       lsReorderEntries(String(setlistId), localEntries);
+      setOrderStatus('Order saved');
     } else {
+      const existing = pendingOrders.get(setlistId);
+      if (existing) {
+        existing.queued = newEntries;
+        return;
+      }
+      let complete!: () => void;
+      const writer = { done: new Promise<void>((resolve) => { complete = resolve; }), queued: newEntries as SetlistEntry[] | null };
+      pendingOrders.set(setlistId, writer);
+      setOrderStatus('Saving order…');
+      let saved = setlist.entries;
       try {
-        await apiCall('PUT', `/api/setlists/${setlistId}/reorder`, {
-          entry_ids: newEntries.map((e) => e.entry_id),
-        });
-      } catch (e) {
-        toast((e as Error).message, 'error');
-        load();
+        while (writer.queued) {
+          const next = writer.queued;
+          writer.queued = null;
+          try {
+            await apiCall('PUT', `/api/setlists/${setlistId}/reorder`, { entry_ids: next.map((entry) => entry.entry_id) });
+            saved = next;
+            if (!writer.queued) setOrderStatus('Order saved');
+          } catch (error) {
+            if (writer.queued) continue;
+            setSetlist((current) => {
+              if (!current || String(current.id) !== String(setlistId)) return current;
+              const remaining = new Map(current.entries.map((entry) => [entry.entry_id, entry]));
+              const restored = saved.flatMap(({ entry_id }) => {
+                const entry = remaining.get(entry_id);
+                remaining.delete(entry_id);
+                return entry ? [entry] : [];
+              });
+              return { ...current, entries: [...restored, ...remaining.values()] };
+            });
+            setOrderStatus('Order could not be saved. Restored the last saved order.');
+            toast((error as Error).message, 'error');
+          }
+        }
+      } finally {
+        pendingOrders.delete(setlistId);
+        complete();
       }
     }
-  });
+  };
+  const { items: reorderedEntries, setItems: setReorderedEntries, containerProps, dragProps, handleProps, draggedIdx } =
+    useDragReorder(setlist?.entries || [], saveOrder);
 
   const saveMeta = async () => {
     if (!setlist) return;
@@ -193,6 +238,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   // Reordering is handled by useDragReorder hook
 
   const removeEntry = async (entryId: number | string, idx: number) => {
+    if (pendingOrders.has(setlistId)) return;
     if (isLocal) {
       lsRemoveEntry(String(setlistId), idx);
       setSetlist((prev) => (prev ? { ...prev, entries: prev.entries.filter((_, i) => i !== idx) } : prev));
@@ -209,6 +255,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const addSong = async (song: SongListItem) => {
+    if (pendingOrders.has(setlistId)) return;
     if (isLocal) {
       const added = lsAddEntry(String(setlistId), {
         song_id: song.id,
@@ -243,17 +290,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     const entries = [...reorderedEntries];
     [entries[idx], entries[target]] = [entries[target], entries[idx]];
     setReorderedEntries(entries);
-    setSetlist((prev) => (prev ? { ...prev, entries } : prev));
-    if (isLocal) {
-      lsReorderEntries(String(setlistId), entries.map((entry) => ({ ...entry })));
-    } else {
-      try {
-        await apiCall('PUT', `/api/setlists/${setlistId}/reorder`, { entry_ids: entries.map((entry) => entry.entry_id) });
-      } catch (e) {
-        toast((e as Error).message, 'error');
-        load();
-      }
-    }
+    await saveOrder(entries);
   };
   const handleTransposeEntry = async (entryId: number | string, idx: number, delta: number) => {
     if (!setlist) return;
@@ -321,8 +358,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
 
     setSetlist((prev) => {
       if (!prev) return null;
-      const entries = [...prev.entries];
-      entries[idx] = { ...entries[idx], ...updates };
+      const entries = prev.entries.map((item) => item.entry_id === entryId ? { ...item, ...updates } : item);
       return { ...prev, entries };
     });
     toast('Preparation saved', 'success');
@@ -359,6 +395,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const handleItemClick = (idx: number) => {
+    if (pendingOrders.has(setlistId)) return;
     if (isLocal) {
       playLocal(idx);
     } else {
@@ -440,8 +477,8 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   ).length;
 
   return (
-    <div className="studio-page studio-setlist-editor">
-      <div className="song-view-header">
+    <div className="studio-page studio-setlist-editor sig-score">
+      <header className="song-view-header sig-score-header">
         <div className="song-view-nav">
           <button
             className="btn btn-ghost btn-sm"
@@ -450,24 +487,21 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
             &#8592; {t('songView.back')}
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
-            {setlist.entries.length > 0 && (
-              <button className="btn btn-sm" onClick={() => handleItemClick(0)}>
-                {t('setlist.play')}
-              </button>
-            )}
+
             {!isLocal && setlist.visibility === 'public' && (
               <button className="btn btn-ghost btn-sm" onClick={copyShareLink}>
                 {t('setlist.share')}
               </button>
             )}
             {isEditable && (
-              <button className="btn btn-danger btn-sm" onClick={deleteSetlist}>
-                {t('admin.delete')}
-              </button>
+              <details className="sig-score-menu">
+                <summary aria-label="Setlist actions">•••</summary>
+                <div><button className="btn btn-danger btn-sm" onClick={deleteSetlist}>{t('admin.delete')}</button></div>
+              </details>
             )}
           </div>
         </div>
-        <p className="studio-eyebrow">Setlist</p>
+        <p className="studio-eyebrow">{isEditable ? 'Setlist preparation' : 'Shared setlist'}</p>
         <div className="setlist-name-row">
           {!isEditable ? (
             <div className="setlist-name-input" style={{ border: 'none', background: 'none', padding: 0 }}>
@@ -477,6 +511,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
             <input
               type="text"
               id="setlist-name-input"
+              aria-label="Setlist name"
               className="setlist-name-input"
               defaultValue={setlist.name}
               onBlur={saveMeta}
@@ -486,12 +521,25 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
             />
           )}
         </div>
+        <p className="sig-score-facts">
+          {setlist.event_date && <><time dateTime={setlist.event_date}>{setlist.event_date.slice(0, 10)}</time><span aria-hidden="true">·</span></>}
+          <span>{setlist.entries.length} {setlist.entries.length === 1 ? 'song' : 'songs'}</span>
+        </p>
         {isEditable && setlist.entries.length > 0 && (
           <div className="setlist-preparation-overview" role="status" aria-label="Setlist preparation progress">
             <strong>Preparation</strong>
-            <span>{preparedCount} of {setlist.entries.length} songs fully prepared</span>
+            <progress aria-label="Songs ready" value={preparedCount} max={setlist.entries.length} />
+            <span>{preparedCount} of {setlist.entries.length} ready</span>
           </div>
         )}
+        <div className="sig-score-primary-actions">
+          {setlist.entries.length > 0 && <button className="btn sig-score-brass" disabled={orderStatus === 'Saving order…'} onClick={() => handleItemClick(0)}><span aria-hidden="true">▶</span> {t('setlist.playAction', 'Play')} setlist</button>}
+          {isEditable && <button className="btn btn-ghost sig-score-add" disabled={orderStatus === 'Saving order…'} onClick={() => setPickerOpen(true)}>{t('setlist.addSongs')}</button>}
+        </div>
+      </header>
+      <div className="sig-score-workspace">
+      <aside className="sig-score-settings" aria-label="Service details">
+        <h2 className="studio-section-heading">Service details</h2>
         <div className="setlist-meta-row">
           {isLocal ? (
             <>
@@ -557,8 +605,6 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
             </>
           )}
         </div>
-      </div>
-
       {isEditable && (setlist.sections?.length || 0) > 0 && (
         <div className="setlist-sections" aria-label="Service flow sections">
           <h2 className="studio-section-heading">Service flow</h2>
@@ -580,11 +626,21 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
         </div>
       )}
 
+      </aside>
+      <section className="sig-score-order" aria-labelledby="score-order-title" {...containerProps}>
+        <div className="sig-score-order-head">
+          <h2 id="score-order-title">Running order</h2>
+          <span>{setlist.entries.length} {setlist.entries.length === 1 ? 'song' : 'songs'}</span>
+        </div>
+        {isEditable && <p className="sig-score-order-status" role="status">{orderStatus}</p>}
       {setlist.entries.length === 0 ? (
-        <EmptyState icon="&#127926;" text={t('setlist.noSongsYet')} />
+        <div className="sig-score-empty">
+          <EmptyState icon="&#127926;" text={t('setlist.noSongsYet')} />
+          {isEditable && <p>Start with your opening song. Set its key and add rehearsal cues once it’s in the running order.</p>}
+        </div>
       ) : (
         <div className="setlist-entries" id="setlist-entries">
-          <h2 className="studio-section-heading">Running order</h2>
+
           {reorderedEntries.map((entry, idx) => (
             <Fragment key={entry.entry_id}>
               {entry.section_name && (idx === 0 || reorderedEntries[idx - 1]?.section_id !== entry.section_id) && (
@@ -597,6 +653,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
                 totalEntries={reorderedEntries.length}
                 isEditable={isEditable}
                 isLocal={isLocal}
+                orderSaving={orderStatus === 'Saving order…'}
                 onRemove={removeEntry}
                 onMove={moveEntry}
                 onTranspose={handleTransposeEntry}
@@ -614,13 +671,8 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
         </div>
       )}
 
-      {isEditable && (
-        <div style={{ marginTop: 20, textAlign: 'center' }}>
-          <button className="btn" onClick={() => setPickerOpen(true)}>
-            {t('setlist.addSongs')}
-          </button>
-        </div>
-      )}
+      </section>
+      </div>
 
       {pickerOpen && <SongPicker onPick={addSong} onClose={() => setPickerOpen(false)} />}
     </div>

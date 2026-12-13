@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { SetlistListItem } from '../types';
 import { useI18n } from '../context/I18nContext';
 
@@ -43,6 +44,7 @@ function dateBadgeParts(dateStr: string | null | undefined) {
 
 export function SetlistCard({ setlist, onClick, onPrepare, onPlay, onDuplicate, showUsername }: SetlistCardProps) {
   const { t } = useI18n();
+  const dateId = useId();
   const badge = dateBadgeParts(setlist.event_date);
   const songLabel = `${setlist.song_count} ${setlist.song_count !== 1 ? t('admin.songPlural', 'songs') : t('admin.song', 'song')}`;
   const updated = !badge && setlist.updated_at ? new Date(setlist.updated_at).toLocaleDateString() : '';
@@ -50,39 +52,45 @@ export function SetlistCard({ setlist, onClick, onPrepare, onPlay, onDuplicate, 
   return (
     <article
       className={
-        'song-card setlist-card library-setlist-row' +
-        (badge ? ' setlist-card-dated' : '') +
-        (badge?.kind === 'past' ? ' setlist-card-past' : '')
+        'sig-setlist-row ' +
+        (badge ? `sig-setlist-row--dated sig-setlist-row--${badge.kind}` : 'sig-setlist-row--undated')
       }
     >
-      <button className="setlist-card-open" type="button" aria-label={`Open ${setlist.name} setlist`} onClick={onClick}>
+      <span id={dateId} hidden>
+        {badge ? `${badge.month} ${badge.day}, ${badge.countdown}` : 'No service date'}
+      </span>
+      <button className="sig-setlist-open" type="button" aria-describedby={dateId} onClick={onClick}>
         {badge ? (
-          <span className={`setlist-date-badge setlist-date-badge-${badge.kind}`} aria-hidden="true">
-            <span className="setlist-date-badge-month">{badge.month}</span>
-            <span className="setlist-date-badge-day">{badge.day}</span>
-            <span className="setlist-date-badge-countdown">{badge.countdown}</span>
+          <span className={`sig-setlist-date sig-setlist-date--${badge.kind}`} aria-hidden="true">
+            <span className="sig-setlist-date-month">{badge.month}</span>
+            <span className="sig-setlist-date-day">{badge.day}</span>
+            <span className="sig-setlist-date-countdown">{badge.countdown}</span>
           </span>
         ) : (
-          <span className="setlist-card-index" aria-hidden="true">
-            ♫
+          // Undated setlists say so in the date column instead of borrowing a note glyph.
+          <span className="sig-setlist-date sig-setlist-date--undated" aria-hidden="true">
+            Undated
           </span>
         )}
-        <span className="song-card-info">
-          <span className="song-card-title">{setlist.name}</span>
-          <span className="song-card-meta">
-            {showUsername && setlist.username && `@${setlist.username} · `}
-            <span className="setlist-card-song-count">{songLabel}</span>
-            {!badge && updated && ` · ${updated}`}
-            {setlist.visibility === 'public' && badge && (
-              <span className="setlist-visibility-chip" aria-label="Public setlist">Public</span>
+        <span className="sig-setlist-info">
+          <span className="sig-setlist-title">{setlist.name}</span>
+          <span className="sig-setlist-meta">
+            {showUsername && setlist.username && <span className="sig-setlist-owner">@{setlist.username}</span>}
+            <span className="sig-setlist-song-count">{songLabel}</span>
+            {!badge && updated && <span className="sig-setlist-updated">{updated}</span>}
+            {setlist.visibility === 'public' && (
+              <span className="sig-setlist-visibility">
+                Public
+              </span>
             )}
           </span>
         </span>
       </button>
-      <div className="setlist-card-actions">
+      <div className="sig-setlist-actions">
         {onPrepare && (
           <button
-            className="btn btn-ghost btn-sm setlist-action-secondary"
+            className="sig-button sig-setlist-prepare"
+            type="button"
             aria-label={`Prepare ${setlist.name}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -94,7 +102,8 @@ export function SetlistCard({ setlist, onClick, onPrepare, onPlay, onDuplicate, 
         )}
         {onDuplicate && (
           <button
-            className="btn btn-ghost btn-sm setlist-action-secondary"
+            className="sig-button sig-setlist-duplicate"
+            type="button"
             aria-label={`Duplicate ${setlist.name}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -106,14 +115,15 @@ export function SetlistCard({ setlist, onClick, onPrepare, onPlay, onDuplicate, 
         )}
         {onPlay && setlist.song_count > 0 && (
           <button
-            className="btn btn-sm setlist-play-button setlist-action-primary"
+            className="sig-button sig-button--primary sig-setlist-play"
+            type="button"
             aria-label={`Play ${setlist.name}`}
             onClick={(e) => {
               e.stopPropagation();
               onPlay();
             }}
           >
-            {t('setlist.play', 'Play')}
+            {t('setlist.playAction', 'Play')}
           </button>
         )}
       </div>

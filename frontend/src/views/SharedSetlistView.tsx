@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChordSheet } from '../components/ChordSheet';
 import { Loading } from '../components/Loading';
 import { useApi } from '../hooks/useApi';
+import { useChartTone } from '../hooks/useChartTone';
 import { useToast } from '../context/ToastContext';
 import { clampFontSize, getSongKey, renderChordPro, songHasKey } from '../lib/chords';
 import { normalizeTransposeOffset } from '../lib/keys';
@@ -9,6 +10,9 @@ import type { Setlist, SetlistEntry } from '../types';
 import '../styles/shared-setlist.css';
 
 const chartContent = (entry: SetlistEntry) => (entry.content_override || entry.content || '').trim();
+import '../styles/signature-setlist-workspace.css';
+import '../styles/signature-setlist-refined.css';
+
 const unavailable = (entry: SetlistEntry) => entry.is_missing || entry.is_private_placeholder || !chartContent(entry);
 const displayKey = (entry: SetlistEntry) =>
   unavailable(entry) ? '' : entry.performance_key || getSongKey(chartContent(entry), entry.transpose);
@@ -20,6 +24,7 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
 }) {
   const api = useApi();
   const toast = useToast();
+  const { tone } = useChartTone();
   const [result, setResult] = useState<{ setlist: Setlist | null; error: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [index, setIndex] = useState(0);
@@ -27,7 +32,17 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
   const [fontSize, setFontSize] = useState(0);
   const [transpositions, setTranspositions] = useState<Record<number, number>>({});
   const [notation, setNotation] = useState<boolean | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const orderId = useId();
   const reader = useRef<HTMLHeadingElement>(null);
+  const revealReader = useRef(false);
+
+  useEffect(() => {
+    if (!revealReader.current) return;
+    revealReader.current = false;
+    reader.current?.focus({ preventScroll: true });
+    reader.current?.scrollIntoView?.({ block: 'start' });
+  }, [index, orderOpen]);
 
   useEffect(() => {
     let active = true;
@@ -50,10 +65,10 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
   const html = useMemo(() => content ? renderChordPro(content, transpose, numbers) : '', [content, transpose, numbers]);
 
   const select = (next: number) => {
-    if (!entries?.[next] || next === index) return;
+    if (!entries?.[next] || (next === index && !orderOpen)) return;
+    revealReader.current = true;
+    setOrderOpen(false);
     setIndex(next);
-    reader.current?.focus({ preventScroll: true });
-    reader.current?.scrollIntoView?.({ block: 'start' });
   };
   const copyLink = async () => {
     try {
@@ -65,7 +80,7 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
   };
 
   return (
-    <div className="studio-page shared-setlist">
+    <div className="studio-page shared-setlist sig-score sig-score-shared">
       <button className="btn btn-ghost btn-sm" onClick={onBack}>← Shared setlists</button>
       {!result ? <Loading /> : !setlist || result.error ? (
         <section role="alert" className="shared-setlist-empty">
@@ -74,18 +89,22 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
           <button className="btn btn-ghost" onClick={() => { setResult(null); setAttempt(attempt + 1); }}>Try again</button>
         </section>
       ) : (
-        <>
+        <div className="sig-score-reader-shell">
           <header className="shared-setlist-header">
             <div>
-              <p className="studio-eyebrow">Shared setlist</p>
+              <p className="studio-eyebrow">Shared setlist <span className="sig-score-readonly">Read only</span></p>
               <h1>{setlist.name}</h1>
               {setlist.event_date && <time dateTime={setlist.event_date}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(setlist.event_date))}</time>}
             </div>
             <button className="btn btn-ghost btn-sm" onClick={() => void copyLink()}>Copy link</button>
           </header>
           {!entries?.length || !selected ? <p className="shared-setlist-empty">No songs in this setlist yet.</p> : (
-            <>
-              <ol className="shared-setlist-order" aria-label="Song order">
+            <div className="sig-score-reader-layout">
+              <div className="shared-setlist-navigation">
+              <button type="button" className="btn btn-ghost shared-setlist-order-toggle" aria-expanded={orderOpen} aria-controls={orderId} onClick={() => setOrderOpen(!orderOpen)}>
+                <span>Running order</span><span>{index + 1} / {entries.length} <span aria-hidden="true">{orderOpen ? '▴' : '▾'}</span></span>
+              </button>
+              <ol id={orderId} className="shared-setlist-order" aria-label="Song order">
                 {entries.map((entry, i) => (
                   <li key={entry.entry_id}>
                     <button type="button" className="shared-setlist-song" aria-current={index === i ? 'true' : undefined} onClick={() => select(i)}>
@@ -96,6 +115,7 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
                   </li>
                 ))}
               </ol>
+              </div>
               <section aria-labelledby="shared-song-title" className="shared-setlist-reader">
                 <div className="shared-setlist-reader-head">
                   <div>
@@ -132,7 +152,7 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
                       {onOpenPlayer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenPlayer(index)}>Open full player</button>}
                     </div>
                     <div className={`chart-reading-surface shared-setlist-chart${lyricsOnly ? ' shared-setlist-lyrics-only' : ''}`}>
-                      <ChordSheet html={html} fontSize={fontSize} lyricsOnly={lyricsOnly} outputId="shared-setlist-chart" />
+                      <ChordSheet html={html} fontSize={fontSize} lyricsOnly={lyricsOnly} tone={tone} outputId="shared-setlist-chart" />
                     </div>
                   </>
                 )}
@@ -141,9 +161,9 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
                   <button className="btn btn-ghost" disabled={index + 1 === entries.length} onClick={() => select(index + 1)}>Next →</button>
                 </nav>
               </section>
-            </>
+            </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

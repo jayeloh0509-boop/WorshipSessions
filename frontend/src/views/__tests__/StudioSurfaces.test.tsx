@@ -67,7 +67,7 @@ describe('Studio workspace surfaces', () => {
       />,
     );
 
-    const open = screen.getByRole('button', { name: 'Open Sunday Service setlist' });
+    const open = screen.getByRole('button', { name: /^Sunday Service/ });
     expect(open).toBeInTheDocument();
     expect(container.querySelector('button button')).toBeNull();
 
@@ -117,8 +117,8 @@ describe('Studio workspace surfaces', () => {
       />,
     );
 
-    expect(screen.getByText(/2\/4 prepared/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^prep$/i }));
+    expect(screen.getByText('2/4 ready')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Prepare Great Is Your Faithfulness' }));
     const panel = screen.getByLabelText('Preparation checklist');
     expect(within(panel).getByLabelText(/arrangement confirmed/i)).toBeChecked();
     expect(within(panel).getByLabelText(/chart verified/i)).not.toBeChecked();

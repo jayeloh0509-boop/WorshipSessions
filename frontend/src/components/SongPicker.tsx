@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useI18n } from '../context/I18nContext';
 import type { SongListItem, SongVersion } from '../types';
@@ -16,23 +16,47 @@ export function SongPicker({ onPick, onClose }: SongPickerProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [versions, setVersions] = useState<SongVersion[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const request = useRef(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const node = dialog.current;
+    const trigger = document.activeElement;
+    node?.showModal?.();
+    searchInput.current?.focus();
+    return () => {
+      request.current += 1;
+      node?.close?.();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, []);
 
   const load = useCallback(
     async (q = '') => {
+      const id = ++request.current;
+      setLoading(true);
+      setSearchError(false);
       try {
         const data = await api<SongListItem[]>('GET', '/api/songs/public' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+        if (id !== request.current) return;
         setSongs(data);
         setExpandedId(null);
       } catch {
-        /* ignore */
+        if (id === request.current) setSearchError(true);
+      } finally {
+        if (id === request.current) setLoading(false);
       }
     },
     [api],
   );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    const timeout = window.setTimeout(() => void load(search), search ? 180 : 0);
+    return () => window.clearTimeout(timeout);
+  }, [load, search]);
 
   const handleCardClick = async (s: SongListItem) => {
     if (s.version_count && s.version_count > 1) {
@@ -56,46 +80,61 @@ export function SongPicker({ onPick, onClose }: SongPickerProps) {
   };
 
   return (
-    <div
-      className="modal-backdrop"
+    <dialog
+      className="sig-score-dialog sig-score"
+      ref={dialog}
+      aria-label="Quick Search · Add songs"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
       data-overlay
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="setlist-add-content">
+      <div className="setlist-add-content sig-score-picker">
         <div className="view-header">
-          <h3 className="view-title">{t('setlist.pickSong')}</h3>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>
+          <h3 className="view-title">Quick Search · Add songs</h3>
+          <button className="btn btn-ghost btn-sm" aria-label="Close song search" onClick={onClose}>
             &#10005;
           </button>
         </div>
         <div className="search-row" style={{ marginBottom: 8 }}>
           <input
             type="search"
+            ref={searchInput}
+            aria-label="Search songs to add"
             placeholder={t('songs.searchPlaceholder')}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { request.current += 1; setLoading(true); setSearch(e.target.value); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') load(search);
+              if (e.key === 'ArrowDown' && !loading && !searchError) {
+                e.preventDefault();
+                dialog.current?.querySelector<HTMLButtonElement>('.sig-score-search-result')?.focus();
+              }
             }}
-            autoFocus
           />
           <button className="btn btn-ghost btn-sm" onClick={() => load(search)}>
             Search
           </button>
         </div>
         <div className="song-grid">
-          {songs.length === 0 ? (
+          {loading ? <p role="status">Searching the library…</p> : searchError ? <p role="alert">Couldn’t load songs. Use Search to try again.</p> : songs.length === 0 ? (
             <div className="empty">
               <div className="empty-text">{t('songs.noPublicSongs')}</div>
             </div>
           ) : (
             songs.map((s) => (
               <div key={s.id} className="song-picker-item" style={{ display: 'contents' }}>
-                <div
-                  className="song-card"
+                <button
+                  type="button"
+                  className="song-card sig-score-search-result"
                   onClick={() => handleCardClick(s)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    const buttons = Array.from(dialog.current?.querySelectorAll<HTMLButtonElement>('.sig-score-search-result') || []);
+                    const next = buttons.indexOf(event.currentTarget) + (event.key === 'ArrowUp' ? -1 : 1);
+                    event.preventDefault();
+                    (buttons[next] || (next < 0 ? searchInput.current : event.currentTarget))?.focus();
+                  }}
                   style={
                     expandedId === s.id ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : {}
                   }
@@ -114,7 +153,8 @@ export function SongPicker({ onPick, onClose }: SongPickerProps) {
                       )}
                     </div>
                   </div>
-                </div>
+                  {s.key && <span className="sig-score-key">{s.key}</span>}
+                </button>
                 {expandedId === s.id && (
                   <div
                     className="song-card version-list-card"
@@ -166,7 +206,8 @@ export function SongPicker({ onPick, onClose }: SongPickerProps) {
             ))
           )}
         </div>
+        <footer className="sig-score-search-hints"><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Close</span></footer>
       </div>
-    </div>
+    </dialog>
   );
 }

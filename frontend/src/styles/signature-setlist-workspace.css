@@ -1,0 +1,82 @@
+.sig-score {
+  --score-line: color-mix(in srgb, var(--muted) 28%, transparent);
+  --score-tint: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.sig-score .sig-score-header,
+.sig-score .shared-setlist-header {
+  padding: clamp(1rem, 3vw, 2rem);
+  margin-block: 0.65rem 1rem;
+  border: 1px solid var(--score-line);
+  border-radius: 1.15rem;
+  background: linear-gradient(130deg, var(--score-tint), var(--surface) 75%);
+}
+
+.sig-score .setlist-name-input,
+.sig-score .shared-setlist-header h1 {
+  font-size: clamp(1.85rem, 4vw, 3.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  min-width: 0;
+}
+
+.sig-score-workspace,
+.sig-score-reader-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(248px, 0.37fr);
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  align-items: start;
+}
+
+.sig-score-order { grid-area: 1 / 1; min-width: 0; }
+.sig-score-settings {
+  grid-area: 1 / 2;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--score-line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.sig-score .setlist-meta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.sig-score .setlist-meta-row input,
+.sig-score .setlist-meta-row textarea,
+.sig-score .setlist-section-create input { min-width: 0; max-width: 100%; }
+.sig-score .setlist-section-row { flex-wrap: wrap; }
+.sig-score .setlist-section-row strong { flex: 1 0 100%; overflow-wrap: anywhere; }
+.sig-score-order-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 0.9rem; }
+.sig-score-order-head h2 { margin: 0; font-size: clamp(1.4rem, 3vw, 2rem); letter-spacing: -0.03em; }
+.sig-score-order-head .studio-eyebrow { margin: 0 0 0.2rem; }
+.sig-score-empty { padding: 1.5rem; border: 1px dashed var(--score-line); border-radius: 1rem; text-align: center; }
+.sig-score .setlist-section-heading { border-bottom: 1px solid var(--score-line); }
+.sig-score .studio-setlist-entry { min-width: 0; border: 1px solid var(--score-line); border-radius: 0.8rem; }
+.sig-score .studio-setlist-entry.dragging { position: relative; z-index: 2; background: var(--score-tint); box-shadow: 0 6px 20px #0003; }
+.sig-score .setlist-drag-handle { touch-action: none; user-select: none; margin: 0; background: transparent; border: 1px solid var(--score-line); border-radius: 0.55rem; width: 44px; height: 44px; }
+.sig-score .studio-setlist-entry .setlist-entry-controls,
+.sig-score .setlist-entry-order-controls { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.15rem; }
+.sig-score .studio-setlist-entry .song-card-title { white-space: normal; overflow-wrap: anywhere; }
+.sig-score .setlist-section-heading:first-child { margin-top: 0; }
+.sig-score .setlist-preparation-panel { border-radius: 0.8rem; }
+.sig-score-readonly { display: inline-block; margin-inline-start: 0.45rem; padding: 0.2rem 0.5rem; border: 1px solid var(--score-line); border-radius: 1rem; }
+.sig-score-reader-layout { grid-template-columns: minmax(200px, 0.34fr) minmax(0, 1fr); }
+.sig-score .shared-setlist-order { padding: 0.55rem; border: 1px solid var(--score-line); border-radius: 1rem; background: var(--surface); }
+.sig-score .shared-setlist-reader { min-width: 0; margin: 0; }
+.sig-score-order-status { margin: 0 0 0.5rem; color: var(--muted); }
+.sig-score-order-status:empty { margin: 0; }
+.sig-score-dialog { padding: 0; border: 0; border-radius: 1rem; color: var(--text); background: var(--surface); width: min(600px, calc(100% - 24px)); max-height: 85dvh; }
+.sig-score-dialog::backdrop { background: #0009; }
+.sig-score-dialog .sig-score-picker { width: 100%; max-width: none; margin: 0; }
+.sig-score-dialog .sig-score-search-result { width: 100%; text-align: start; }
+
+@media (max-width: 840px) {
+  .sig-score-workspace, .sig-score-reader-layout { grid-template-columns: minmax(0, 1fr); }
+  .sig-score-settings { grid-area: 2 / 1; }
+}
+
+@media (max-width: 540px) {
+  .sig-score .studio-setlist-entry { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0.45rem; }
+  .sig-score .studio-setlist-entry .song-card-info { min-width: 0; }
+  .sig-score .studio-setlist-entry .setlist-entry-controls { grid-column: 1 / 4; grid-row: 2; }
+  .sig-score .studio-setlist-entry .setlist-remove-btn { grid-column: 4; grid-row: 2; }
+  .sig-score .setlist-preparation-summary { overflow-wrap: anywhere; }
+}

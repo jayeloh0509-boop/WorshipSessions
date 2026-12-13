@@ -9,6 +9,8 @@ import { EmptyState } from '../components/EmptyState';
 import { Pagination } from '../components/Pagination';
 import type { SetlistListItem } from '../types';
 import { getSessionItem, setSessionItem } from '../lib/storage';
+import '../styles/signature-system.css';
+import '../styles/signature-setlists.css';
 
 interface SetlistsViewProps {
   navigate: (view: string, params?: Record<string, string>) => void;
@@ -28,7 +30,12 @@ function daysUntil(dateStr: string | null | undefined): number | null {
   return Math.round((target.getTime() - today.getTime()) / 86400000);
 }
 
-function dateBadgeLabel(dateStr: string | null | undefined): { month: string; day: string; countdown: string; countdownKind: 'today' | 'soon' | 'later' | 'past' | 'none' } {
+function dateBadgeLabel(dateStr: string | null | undefined): {
+  month: string;
+  day: string;
+  countdown: string;
+  countdownKind: 'today' | 'soon' | 'later' | 'past' | 'none';
+} {
   if (!dateStr) return { month: '', day: '', countdown: '', countdownKind: 'none' };
   const d = new Date(dateStr + 'T00:00:00');
   const month = d.toLocaleString('en-US', { month: 'short' }).toUpperCase();
@@ -195,9 +202,7 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
   };
 
   const localSetlistsToRender = useMemo(() => {
-    return query.trim()
-      ? ls.setlists.filter((sl) => sl.name.toLowerCase().includes(query.toLowerCase()))
-      : ls.setlists;
+    return query.trim() ? ls.setlists.filter((sl) => sl.name.toLowerCase().includes(query.toLowerCase())) : ls.setlists;
   }, [ls.setlists, query]);
 
   // Build the items shown in the list (cloud or local, normalized to a common shape)
@@ -311,196 +316,229 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
   const hasAnyItems = groups.upcoming.length + groups.drafts.length > 0;
 
   return (
-    <div className="studio-page studio-setlists">
-      <div className="view-header">
+    <div className="studio-page studio-setlists signature-setlists">
+      <header className="sig-setlists-heading">
         <div>
-          <p className="studio-eyebrow">YOUR SETLISTS</p>
-          <h1 className="view-title">{t('setlist.title')}</h1>
-          <p className="studio-page-description">Prepare the flow. Leave room for the moment.</p>
+          <p className="sig-setlists-eyebrow">YOUR SETLISTS</p>
+          <h1 className="sig-setlists-title">{t('setlist.title')}</h1>
+          <p className="sig-setlists-lede">Prepare the flow. Leave room for the moment.</p>
         </div>
-        <button className="btn btn-sm" onClick={() => setShowNew(true)}>
+        <button
+          type="button"
+          className="sig-button sig-button--primary sig-setlists-create"
+          onClick={() => setShowNew(true)}
+        >
           {t('setlist.newSetlist')}
         </button>
-      </div>
+      </header>
 
       {user && loaded && hasAnyItems && (
-        <div className="setlist-stats-row" aria-label="Setlist overview">
-          <div className="setlist-stat-card">
-            <div className="setlist-stat-label">Setlists on this page</div>
-            <div className="setlist-stat-value">{stats.total}</div>
+        <div className="sig-setlists-summary" aria-label="Setlist overview">
+          <div className="sig-setlists-summary-item">
+            <span className="sig-setlists-summary-value">{stats.total}</span>
+            <span>Setlists on this page</span>
           </div>
-          <div className="setlist-stat-card">
-            <div className="setlist-stat-label">Songs in these setlists</div>
-            <div className="setlist-stat-value">{stats.totalSongs}</div>
+          <div className="sig-setlists-summary-item">
+            <span className="sig-setlists-summary-value">{stats.totalSongs}</span>
+            <span>Songs in these setlists</span>
           </div>
-          <div className="setlist-stat-card setlist-stat-card-next">
-            <div className="setlist-stat-label">Next service on this page</div>
+          <div className="sig-setlists-summary-item sig-setlists-summary-item--next">
+            <span>Next service on this page</span>
             {stats.next ? (
               <>
-                <div className="setlist-stat-value setlist-stat-value-text">
+                <span className="sig-setlists-summary-value">
                   {new Date(stats.next.event_date + 'T00:00:00').toLocaleDateString(undefined, {
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',
                   })}
-                </div>
-                <div className="setlist-stat-sub">{dateBadgeLabel(stats.next.event_date).countdown} · {stats.next.name}</div>
+                </span>
+                <span className="sig-setlists-summary-sub">
+                  {dateBadgeLabel(stats.next.event_date).countdown} · {stats.next.name}
+                </span>
               </>
             ) : (
               <>
-                <div className="setlist-stat-value setlist-stat-value-muted">—</div>
-                <div className="setlist-stat-sub">No upcoming service</div>
+                <span className="sig-setlists-summary-value sig-setlists-summary-value--muted">—</span>
+                <span className="sig-setlists-summary-sub">No upcoming service</span>
               </>
             )}
           </div>
-          <div className="setlist-stat-card">
-            <div className="setlist-stat-label">Drafts on this page</div>
-            <div className="setlist-stat-value">{stats.drafts}</div>
+          <div className="sig-setlists-summary-item">
+            <span className="sig-setlists-summary-value">{stats.drafts}</span>
+            <span>Drafts on this page</span>
           </div>
         </div>
       )}
 
-      <div className="setlist-tabs">
-        <button className="setlist-tab active">My Setlists</button>
-        <button className="setlist-tab" onClick={() => navigate('public-setlists')}>
+      <nav className="sig-setlists-tabs" aria-label="Setlist collections">
+        <button type="button" className="sig-setlists-tab" aria-current="page">
+          My Setlists
+        </button>
+        <button type="button" className="sig-setlists-tab" onClick={() => navigate('public-setlists')}>
           Public Setlists
         </button>
-      </div>
+      </nav>
       {!user && (
-        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 16 }}>
+        <p className="sig-setlists-note">
           These setlists are saved in your browser. Sign in to create server-synced setlists.
         </p>
       )}
       {showNew && (
-        <div className="search-row" style={{ marginBottom: 16 }}>
-          <input
-            ref={nameRef}
-            type="text"
-            placeholder={t('setlist.namePlaceholder')}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') create();
-            }}
-          />
-          <button className="btn btn-sm" onClick={create}>
+        <div className="sig-setlists-create-row">
+          <label className="sig-field sig-setlists-name">
+            <input
+              ref={nameRef}
+              type="text"
+              aria-label={t('setlist.namePlaceholder')}
+              placeholder={t('setlist.namePlaceholder')}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void create();
+              }}
+            />
+          </label>
+          <button type="button" className="sig-button sig-button--primary" onClick={() => void create()}>
             {t('setlist.create')}
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowNew(false)}>
+          <button type="button" className="sig-button" onClick={() => setShowNew(false)}>
             {t('songEdit.cancel')}
           </button>
         </div>
       )}
-      <div className="search-row">
-        <div className="search-input-wrapper">
-          <input
-            type="search"
-            placeholder={t('setlist.searchPlaceholder')}
-            value={query}
-            onChange={(e) => {
-              const val = e.target.value;
-              setQuery(val);
-              if (activeTab === 'local') {
-                setSessionItem('cv_setlists_query', val);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSearch();
-            }}
-          />
-          {query && (
-            <button className="search-clear-btn" onClick={handleClear} title="Clear search">
-              &times;
+      <div className="sig-surface sig-setlists-ledger">
+        <div className="sig-setlists-toolbar">
+          <div className="sig-field sig-setlists-search">
+            <input
+              type="search"
+              placeholder={t('setlist.searchPlaceholder')}
+              value={query}
+              onChange={(e) => {
+                const val = e.target.value;
+                setQuery(val);
+                if (activeTab === 'local') {
+                  setSessionItem('cv_setlists_query', val);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSearch();
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                className="sig-button sig-setlists-clear"
+                onClick={handleClear}
+                title="Clear search"
+                aria-label="Clear search"
+              >
+                &times;
+              </button>
+            )}
+          </div>
+          {activeTab === 'cloud' && (
+            <button
+              type="button"
+              className="sig-button"
+              aria-pressed={showDates}
+              onClick={() => {
+                const next = !showDates;
+                setShowDates(next);
+                setSessionItem('cv_setlists_show_dates', String(next));
+              }}
+            >
+              <span aria-hidden="true">&#128197;</span> Date
             </button>
           )}
-        </div>
-        {activeTab === 'cloud' && (
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              const next = !showDates;
-              setShowDates(next);
-              setSessionItem('cv_setlists_show_dates', String(next));
-            }}
-          >
-            &#128197; Date
+          <button type="button" className="sig-button" onClick={handleSearch}>
+            {t('songs.search')}
           </button>
+        </div>
+        {activeTab === 'cloud' && showDates && (
+          <div className="sig-setlists-dates">
+            <label className="sig-setlists-date-field">
+              <span>From</span>
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            </label>
+            <label className="sig-setlists-date-field">
+              <span>To</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            </label>
+          </div>
         )}
-        <button className="btn btn-ghost btn-sm" onClick={handleSearch}>
-          {t('songs.search')}
-        </button>
-      </div>
-      {activeTab === 'cloud' && showDates && (
-        <div className="search-row" style={{ marginTop: -10 }}>
-          <label style={{ color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>From</label>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          <label style={{ color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>To</label>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-        </div>
-      )}
 
-      {isEmpty && (
-        <EmptyState
-          icon="&#127926;"
-          text={user ? t('setlist.noSetlists') : 'No setlists yet'}
-          action={
-            user
-              ? {
-                  label: '+ Create your first setlist',
-                  onClick: () => setShowNew(true),
-                }
-              : {
-                  label: '+ Create a local setlist',
-                  onClick: () => setShowNew(true),
-                }
-          }
-        />
-      )}
+        {isEmpty && (
+          <div className="sig-setlists-empty">
+            <EmptyState
+              icon="&#127926;"
+              text={user ? t('setlist.noSetlists') : 'No setlists yet'}
+              action={
+                user
+                  ? {
+                      label: '+ Create your first setlist',
+                      onClick: () => setShowNew(true),
+                    }
+                  : {
+                      label: '+ Create a local setlist',
+                      onClick: () => setShowNew(true),
+                    }
+              }
+            />
+          </div>
+        )}
 
-      {loaded && !isEmpty && (
-        <div className="song-grid">
-          {!hasNoUpcoming && (
-            <>
-              <div className="setlist-group-header">
-                <span className="setlist-group-title">Up next</span>
-                <span className="setlist-group-count">{groups.upcoming.length}</span>
-              </div>
-              {groups.upcoming.map(renderCard)}
-            </>
-          )}
+        {loaded && !isEmpty && (
+          <div className="sig-setlists-groups">
+            {!hasNoUpcoming && (
+              <section className="sig-setlists-group" aria-labelledby="setlists-group-upcoming">
+                <h2 id="setlists-group-upcoming" className="sig-setlists-group-head">
+                  <span className="sig-setlists-group-title">Up next</span>
+                  <span className="sig-setlists-group-count">{groups.upcoming.length}</span>
+                </h2>
+                {groups.upcoming.map(renderCard)}
+              </section>
+            )}
 
-          {!hasNoDrafts && (
-            <>
-              <div className="setlist-group-header">
-                <span className="setlist-group-title">Drafts</span>
-                <span className="setlist-group-count">{groups.drafts.length}</span>
-              </div>
-              {groups.drafts.map(renderCard)}
-            </>
-          )}
+            {!hasNoDrafts && (
+              <section className="sig-setlists-group" aria-labelledby="setlists-group-drafts">
+                <h2 id="setlists-group-drafts" className="sig-setlists-group-head">
+                  <span className="sig-setlists-group-title">Drafts</span>
+                  <span className="sig-setlists-group-count">{groups.drafts.length}</span>
+                </h2>
+                {groups.drafts.map(renderCard)}
+              </section>
+            )}
 
-          {!hasNoPast && (
-            <>
-              <button
-                className="setlist-group-header setlist-group-toggle"
-                onClick={() => setShowPast((s) => !s)}
-                aria-expanded={showPast}
-              >
-                <span className="setlist-group-title">
-                  Past services
-                  <span className="setlist-group-chevron" aria-hidden="true">
-                    {showPast ? '▾' : '▸'}
+            {!hasNoPast && (
+              <section className="sig-setlists-group" aria-labelledby="setlists-group-past">
+                <button
+                  type="button"
+                  id="setlists-group-past"
+                  className="sig-setlists-group-head sig-setlists-group-toggle"
+                  onClick={() => setShowPast((s) => !s)}
+                  aria-expanded={showPast}
+                >
+                  <span className="sig-setlists-group-title">
+                    Past services
+                    <span className="sig-setlists-group-chevron" aria-hidden="true">
+                      {showPast ? '▾' : '▸'}
+                    </span>
                   </span>
-                </span>
-                <span className="setlist-group-count">{groups.past.length}</span>
-              </button>
-              {showPast && groups.past.map(renderCard)}
-            </>
-          )}
-        </div>
-      )}
+                  <span className="sig-setlists-group-count">{groups.past.length}</span>
+                </button>
+                {showPast && groups.past.map(renderCard)}
+              </section>
+            )}
+          </div>
+        )}
 
-      {activeTab === 'cloud' && <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />}
+        {activeTab === 'cloud' && (
+          <div className="sig-setlists-pagination">
+            <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

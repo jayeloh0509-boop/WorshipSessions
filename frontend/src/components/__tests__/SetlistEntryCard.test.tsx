@@ -40,7 +40,11 @@ describe('SetlistEntryCard preparation', () => {
       />,
     );
 
+    expect(screen.queryByRole('button', { name: /move goodness of god up/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /remove goodness of god/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare Goodness of God' }));
     expect(screen.getByRole('button', { name: /move goodness of god up/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /remove goodness of god/i })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /move goodness of god down/i }));
     expect(onMove).toHaveBeenCalledWith(0, 1);
   });
@@ -54,9 +58,9 @@ describe('SetlistEntryCard preparation', () => {
     fireEvent.change(screen.getByLabelText(/^song notes/i), { target: { value: 'Unsaved intro' } });
     fireEvent.change(screen.getByLabelText(/transition after this song/i), { target: { value: 'Unsaved transition' } });
     fireEvent.click(screen.getByLabelText(/arrangement confirmed/i));
-    expect(screen.getByText(/0\/4 prepared/i)).toBeInTheDocument();
+    expect(screen.getByText('0/4 ready')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
-    expect(screen.getByText(/0\/4 prepared/i)).toBeInTheDocument();
+    expect(screen.getByText('0/4 ready')).toBeInTheDocument();
     fireEvent.click(screen.getByTitle(/prepare song/i));
     expect(screen.getByLabelText(/performance key/i)).toHaveValue('Ab');
     expect(screen.getByLabelText(/^song notes/i)).toHaveValue(entry.song_notes);
@@ -94,12 +98,13 @@ describe('SetlistEntryCard preparation', () => {
       />,
     );
 
-    expect(screen.getByText(/Performance key Ab/i)).toBeInTheDocument();
-    expect(screen.getByText(/0\/4 prepared/i)).toBeInTheDocument();
-    expect(screen.getByText(/Keys intro/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hold the final pad/i)).toBeInTheDocument();
-
+    expect(screen.getByLabelText('Key Ab')).toBeVisible();
+    expect(screen.getByText('0/4 ready')).toBeVisible();
+    expect(screen.queryByText(/Keys intro/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTitle(/prepare song/i));
+    expect(screen.getByText(/Keys intro/i, { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText(/Hold the final pad/i, { selector: 'span' })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText(/performance key/i), { target: { value: 'Bb' } });
     fireEvent.change(screen.getByLabelText(/^song notes/i), { target: { value: 'Acoustic intro' } });
     fireEvent.click(screen.getByRole('button', { name: /save preparation/i }));

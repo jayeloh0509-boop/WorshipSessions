@@ -7,6 +7,8 @@ import { EmptyState } from '../components/EmptyState';
 import { Pagination } from '../components/Pagination';
 import type { SetlistListItem } from '../types';
 import { getSessionItem, setSessionItem } from '../lib/storage';
+import '../styles/signature-system.css';
+import '../styles/signature-setlists.css';
 
 interface PublicSetlistsViewProps {
   navigate: (view: string, params?: Record<string, string>) => void;
@@ -82,93 +84,114 @@ export function PublicSetlistsView({ navigate }: PublicSetlistsViewProps) {
   const showSearch = !loaded || setlists.length > 0 || page > 1;
 
   return (
-    <div className="studio-page studio-setlists">
-      <div className="view-header">
+    <div className="studio-page studio-setlists signature-setlists">
+      <header className="sig-setlists-heading">
         <div>
-          <h1 className="view-title">{t('setlist.browseSetlists')}</h1>
-          <p className="studio-page-description">Explore arrangements shared by the community.</p>
+          <p className="sig-setlists-eyebrow">COMMUNITY</p>
+          <h1 className="sig-setlists-title">{t('setlist.browseSetlists')}</h1>
+          <p className="sig-setlists-lede">Explore arrangements shared by the community.</p>
         </div>
-      </div>
-      <div className="setlist-tabs">
-        <button className="setlist-tab" onClick={() => navigate('setlists')}>
+      </header>
+      <nav className="sig-setlists-tabs" aria-label="Setlist collections">
+        <button type="button" className="sig-setlists-tab" onClick={() => navigate('setlists')}>
           My Setlists
         </button>
-        <button className="setlist-tab active">Public Setlists</button>
+        <button type="button" className="sig-setlists-tab" aria-current="page">
+          Public Setlists
+        </button>
+      </nav>
+      <div className="sig-surface sig-setlists-ledger">
+        {showSearch && (
+          <>
+            <div className="sig-setlists-toolbar">
+              <div className="sig-field sig-setlists-search">
+                <input
+                  type="search"
+                  placeholder={t('setlist.searchPlaceholder')}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSearch();
+                  }}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="sig-button sig-setlists-clear"
+                    onClick={handleClear}
+                    title="Clear search"
+                    aria-label="Clear search"
+                  >
+                    &times;
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="sig-button"
+                aria-pressed={showDates}
+                onClick={() => {
+                  const next = !showDates;
+                  setShowDates(next);
+                  setSessionItem('cv_publicsetlists_show_dates', String(next));
+                }}
+              >
+                <span aria-hidden="true">&#128197;</span> Date
+              </button>
+              <button type="button" className="sig-button" onClick={handleSearch}>
+                {t('songs.search')}
+              </button>
+            </div>
+            {showDates && (
+              <div className="sig-setlists-dates">
+                <label className="sig-setlists-date-field">
+                  <span>From</span>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      load(query, e.target.value, dateTo, 1);
+                    }}
+                  />
+                </label>
+                <label className="sig-setlists-date-field">
+                  <span>To</span>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      load(query, dateFrom, e.target.value, 1);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </>
+        )}
+        {loaded && setlists.length === 0 ? (
+          <div className="sig-setlists-empty">
+            <EmptyState icon="&#128269;" text={t('setlist.noPublicSetlists')} />
+          </div>
+        ) : (
+          <>
+            <div className="sig-setlists-groups">
+              {setlists.map((sl) => (
+                <SetlistCard
+                  key={sl.id}
+                  setlist={sl}
+                  onClick={() => navigate('setlist-shared', { id: String(sl.id) })}
+                  showUsername
+                />
+              ))}
+            </div>
+            <div className="sig-setlists-pagination">
+              <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
+            </div>
+          </>
+        )}
       </div>
-      {showSearch && (
-        <>
-          <div className="search-row">
-            <div className="search-input-wrapper">
-              <input
-                type="search"
-                placeholder={t('setlist.searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSearch();
-                }}
-              />
-              {query && (
-                <button className="search-clear-btn" onClick={handleClear} title="Clear search">
-                  &times;
-                </button>
-              )}
-            </div>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                const next = !showDates;
-                setShowDates(next);
-                setSessionItem('cv_publicsetlists_show_dates', String(next));
-              }}
-            >
-              &#128197; Date
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={handleSearch}>
-              {t('songs.search')}
-            </button>
-          </div>
-          {showDates && (
-            <div className="search-row" style={{ marginTop: -10 }}>
-              <label style={{ color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>From</label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  load(query, e.target.value, dateTo, 1);
-                }}
-              />
-              <label style={{ color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>To</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  load(query, dateFrom, e.target.value, 1);
-                }}
-              />
-            </div>
-          )}
-        </>
-      )}
-      {loaded && setlists.length === 0 ? (
-        <EmptyState icon="&#128269;" text={t('setlist.noPublicSetlists')} />
-      ) : (
-        <>
-          <div className="song-grid">
-            {setlists.map((sl) => (
-              <SetlistCard
-                key={sl.id}
-                setlist={sl}
-                onClick={() => navigate('setlist-shared', { id: String(sl.id) })}
-                showUsername
-              />
-            ))}
-          </div>
-          <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
-        </>
-      )}
     </div>
   );
 }

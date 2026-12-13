@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSongKey } from '../lib/chords';
 import type { SetlistEntry } from '../types';
+import { motion, useReducedMotion } from 'motion/react';
 
 interface SetlistEntryCardProps {
   entry: SetlistEntry;
@@ -18,9 +19,10 @@ interface SetlistEntryCardProps {
     values: { performance_key: string; song_notes: string; transition_notes: string; arrangement_confirmed: boolean; key_confirmed: boolean; transition_rehearsed: boolean; chart_verified: boolean },
   ) => Promise<void>;
   t: (key: string) => string;
-  dragProps?: React.HTMLProps<HTMLDivElement>;
-  handleProps?: React.HTMLProps<HTMLDivElement>;
+  dragProps?: { 'data-index': number };
+  handleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
   isDragging?: boolean;
+  orderSaving?: boolean;
   sections?: { id: number | string; name: string }[];
   onSectionChange?: (idx: number, sectionId: string) => void;
 }
@@ -38,6 +40,7 @@ export function SetlistEntryCard({
   onSavePreparation,
   t,
   dragProps,
+  orderSaving = false,
   handleProps,
   isDragging,
   sections = [],
@@ -45,6 +48,9 @@ export function SetlistEntryCard({
 }: SetlistEntryCardProps) {
   const keyDisplay = getSongKey(entry.content_override || entry.content, entry.transpose);
   const [preparing, setPreparing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const reducedMotion = useReducedMotion();
   const [performanceKey, setPerformanceKey] = useState(entry.performance_key || keyDisplay || '');
   const [songNotes, setSongNotes] = useState(entry.song_notes || '');
   const [transitionNotes, setTransitionNotes] = useState(entry.transition_notes || '');
@@ -72,36 +78,47 @@ export function SetlistEntryCard({
   useEffect(() => resetPreparation(), [resetPreparation]);
 
   const savePreparation = async () => {
-    await onSavePreparation(entry.entry_id, idx, {
-      performance_key: performanceKey,
-      song_notes: songNotes,
-      transition_notes: transitionNotes,
-      ...checklist,
-    });
-    setPreparing(false);
+    if (saving) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSavePreparation(entry.entry_id, idx, {
+        performance_key: performanceKey,
+        song_notes: songNotes,
+        transition_notes: transitionNotes,
+        ...checklist,
+      });
+      setPreparing(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save preparation. Try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="setlist-preparation-entry">
+    <motion.div className="setlist-preparation-entry" layout={reducedMotion ? false : 'position'} transition={{ layout: { type: 'spring', stiffness: 440, damping: 38 } }}>
       <div
         className={`song-card setlist-song-item studio-setlist-entry ${isDragging ? 'dragging' : ''}`}
-        onClick={() => onClick(idx)}
+
         {...dragProps}
       >
         {isEditable && (
-          <div
+          <button
+            type="button"
             className="setlist-drag-handle"
             onClick={(e) => e.stopPropagation()}
             {...handleProps}
-            title="Drag to reorder"
+            title="Drag to reorder, or use Up and Down arrow keys"
+            aria-label={`Reorder ${entry.title}`}
           >
-            &#9776;
-          </div>
+            <span className="sig-score-grip" aria-hidden="true" />
+          </button>
         )}
         <div className="setlist-song-pos">{idx + 1}</div>
         <div className="song-card-info">
           <div className="song-card-title">
-            {entry.title}
+            <button type="button" className="sig-score-song-link" onClick={() => onClick(idx)} disabled={orderSaving}>{entry.title}</button>
             {entry.visibility === 'private' && (
               <span className="badge badge-private" title="Private">
                 &#128274;
@@ -112,25 +129,23 @@ export function SetlistEntryCard({
             )}
           </div>
           <div className="song-card-meta">
-            {sections.length > 0 && onSectionChange && (
+            {preparing && sections.length > 0 && onSectionChange && (
               <select aria-label={`Section for ${entry.title}`} value={entry.section_id == null ? '' : String(entry.section_id)} onClick={(event) => event.stopPropagation()} onChange={(event) => onSectionChange(idx, event.target.value)}>
                 <option value="">No section</option>
                 {sections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
               </select>
             )}
-            {entry.artist ? `${entry.artist} · ` : ''}
-            {entry.performance_key ? `Performance key ${entry.performance_key}` : keyDisplay}
-            {isEditable && <span className={`setlist-preparation-progress${checklistCount === 4 ? ' complete' : ''}`} title="Preparation checklist progress"> · {checklistCount}/4 prepared</span>}
+            {entry.artist}
           </div>
-          {(entry.song_notes || entry.transition_notes) && (
+          {preparing && (entry.song_notes || entry.transition_notes) && (
             <div className="setlist-preparation-summary">
               {entry.song_notes && <span>♪ {entry.song_notes}</span>}
               {entry.transition_notes && <span>→ {entry.transition_notes}</span>}
             </div>
           )}
         </div>
-        {isEditable && (
-          <div className="setlist-entry-controls" onClick={(e) => e.stopPropagation()}>
+        {isEditable && preparing && (
+          <div className="setlist-entry-controls" role="group" aria-label="Move or transpose song">
             <div className="setlist-entry-order-controls">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMove(idx, -1)} disabled={idx === 0} aria-label={`Move ${entry.title} up`}>↑</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMove(idx, 1)} disabled={idx === totalEntries - 1} aria-label={`Move ${entry.title} down`}>↓</button>
@@ -144,30 +159,40 @@ export function SetlistEntryCard({
           </div>
         )}
 
+        <div className="sig-score-row-badges">
+          {(entry.performance_key || keyDisplay) && <span className="sig-score-key" aria-label={`Key ${entry.performance_key || keyDisplay}`}>{entry.performance_key || keyDisplay}</span>}
+          {isEditable && <span className={`sig-score-ready${checklistCount === 4 ? ' is-ready' : ''}`} title={`${checklistCount}/4 prepared`}>{checklistCount === 4 ? '✓ Ready' : `${checklistCount}/4 ready`}</span>}
+        </div>
         {isEditable && (
           <button
             className={`setlist-prepare-btn${preparing ? ' active' : ''}`}
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              if (saving) return;
+              setSaveError('');
               resetPreparation();
               setPreparing((value) => !value);
             }}
             title="Prepare song"
+            aria-label={`Prepare ${entry.title}`}
+            aria-expanded={preparing}
           >
-            PREP
+            <span aria-hidden="true">⌄</span>
           </button>
         )}
-        {isEditable && (
+        {isEditable && preparing && (
           <button
             className="setlist-remove-btn"
+            disabled={orderSaving}
+            aria-label={`Remove ${entry.title}`}
             onClick={(e) => {
               e.stopPropagation();
               onRemove(entry.entry_id, idx);
             }}
             title="Remove"
           >
-            &#10005;
+            Remove
           </button>
         )}
       </div>
@@ -205,16 +230,17 @@ export function SetlistEntryCard({
               placeholder="Hold pad, leader speaks, count into next song…"
             />
           </label>
+          {saveError && <p role="alert">{saveError}</p>}
           <div className="setlist-preparation-actions">
-            <button className="btn btn-sm" type="button" onClick={() => void savePreparation()}>
-              Save preparation
+            <button className="btn btn-sm" type="button" disabled={saving} onClick={() => void savePreparation()}>
+              {saving ? 'Saving…' : 'Save preparation'}
             </button>
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => { resetPreparation(); setPreparing(false); }}>
+            <button className="btn btn-ghost btn-sm" type="button" disabled={saving} onClick={() => { resetPreparation(); setSaveError(''); setPreparing(false); }}>
               Cancel
             </button>
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
