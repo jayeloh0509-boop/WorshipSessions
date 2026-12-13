@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import type { Song, SongListItem } from '../types';
 
 interface SongSearchModalProps {
+  keepSessionOnUnauthorized?: boolean;
   onImport: (content: string) => void;
   onClose: () => void;
 }
@@ -47,8 +48,8 @@ function asPublicResult(song: PublicCatalogSong, popular = false): SearchResult 
   };
 }
 
-export function SongSearchModal({ onImport, onClose }: SongSearchModalProps) {
-  const apiCall = useApi();
+export function SongSearchModal({ onImport, onClose, keepSessionOnUnauthorized = false }: SongSearchModalProps) {
+  const apiCall = useApi({ keepSessionOnUnauthorized });
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);

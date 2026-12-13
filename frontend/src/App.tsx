@@ -176,7 +176,8 @@ export function App() {
   useEffect(() => {
     const onHashChange = (event: HashChangeEvent) => {
       if (editorLeaveGuard.current && !editorLeaveGuard.current()) {
-        history.replaceState(null, '', event.oldURL);
+        // Keep the rejected destination intact for the next Back.
+        history.pushState(null, '', event.oldURL);
         return;
       }
       const newRoute = parseHash();

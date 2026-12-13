@@ -117,14 +117,15 @@ export function CodeMirrorEditor({ value, onChange, darkMode, placeholder, ref, 
     const view = viewRef.current;
     if (!view) return;
     const currentDoc = view.state.doc.toString();
+    const nextDoc = value.replace(/\r\n?/g, '\n');
     // Skip if value matches what's already in the editor (avoids cursor jump on typing)
-    if (value === currentDoc) return;
+    if (nextDoc === currentDoc) return;
     let from = 0;
-    while (from < currentDoc.length && from < value.length && currentDoc[from] === value[from]) from++;
+    while (from < currentDoc.length && from < nextDoc.length && currentDoc[from] === nextDoc[from]) from++;
     let to = currentDoc.length;
-    let end = value.length;
-    while (to > from && end > from && currentDoc[to - 1] === value[end - 1]) { to--; end--; }
-    view.dispatch({ changes: { from, to, insert: value.slice(from, end) }, annotations: externalEdit });
+    let end = nextDoc.length;
+    while (to > from && end > from && currentDoc[to - 1] === nextDoc[end - 1]) { to--; end--; }
+    view.dispatch({ changes: { from, to, insert: nextDoc.slice(from, end) }, annotations: externalEdit });
   }, [value]);
 
   return <div ref={containerRef} className="cm-editor-container" />;

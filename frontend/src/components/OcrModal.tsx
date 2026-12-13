@@ -7,6 +7,7 @@ import { EditorPreview } from './EditorPreview';
 import { canonicalizeSectionLabel, isSectionLabel } from '../lib/chords';
 
 interface OcrModalProps {
+  keepSessionOnUnauthorized?: boolean;
   onResult: (text: string, language?: string | null, method?: string) => void;
   onClose: () => void;
 }
@@ -47,7 +48,7 @@ function chartReview(content: string) {
   };
 }
 
-export function OcrModal({ onResult, onClose }: OcrModalProps) {
+export function OcrModal({ onResult, onClose, keepSessionOnUnauthorized = false }: OcrModalProps) {
   const { user, logout } = useAuth();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -139,7 +140,7 @@ export function OcrModal({ onResult, onClose }: OcrModalProps) {
       setProgress(85);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        if (response.status === 401 && user) logout();
+        if (!keepSessionOnUnauthorized && response.status === 401 && user) logout();
         throw new Error(payload?.error || `Server returned ${response.status}`);
       }
       if (typeof payload.content !== 'string' || !payload.content.trim()) {

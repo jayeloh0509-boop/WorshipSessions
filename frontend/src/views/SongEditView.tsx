@@ -30,7 +30,7 @@ function displayLanguage(code: string) {
 }
 
 export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditViewProps) {
-  const apiCall = useApi();
+  const apiCall = useApi({ keepSessionOnUnauthorized: true });
   const { user, isAdmin } = useAuth();
   const { t } = useI18n();
   const toast = useToast();
@@ -459,8 +459,9 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
         <footer className="studio-author-status"><span>ChordPro</span><span>{state.formatBadge?.text === 'ChordPro' ? (isDirty ? 'Draft not saved' : 'Source chart') : state.formatBadge?.text || 'Add chords and lyrics to begin'}</span></footer>
       {isAdmin && ocrOpen && (
         <OcrModal
+          keepSessionOnUnauthorized
           onResult={(text, lang, method) => {
-            let c = text;
+            let c = text.replace(/\r\n?/g, '\n');
             const preservedDirectives = [
               'title',
               'artist',
@@ -506,7 +507,7 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
         <button type="button" className="btn" autoFocus onClick={() => setSyntaxOpen(false)}>Close help</button>
       </dialog>}
       {isAdmin && searchOpen && (
-        <SongSearchModal onImport={(content) => setInitialContent(content)} onClose={() => setSearchOpen(false)} />
+        <SongSearchModal keepSessionOnUnauthorized onImport={(content) => setInitialContent(content)} onClose={() => setSearchOpen(false)} />
       )}
     </div>
   );
