@@ -1,4 +1,6 @@
 /* Signature Chart Studio — workspace chrome never colours another chart surface. */
+/* Clipping without a scroll container lets Save stick to the document during keyboard resize. */
+html:has(.sig-chart-studio), body:has(.sig-chart-studio), #app.app-with-nav:has(.sig-chart-studio) { overflow-x: clip; overflow-y: visible; }
 #app.app-with-nav:has(.sig-chart-studio) { max-width: none; padding: 15px clamp(12px, 2vw, 30px) 16px; }
 .sig-chart-studio.studio-page {
   --studio-shell: #0c2525;
