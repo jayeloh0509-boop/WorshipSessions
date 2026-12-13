@@ -45,6 +45,8 @@ html:has(.sig-chart-studio), body:has(.sig-chart-studio), #app.app-with-nav:has(
 .sig-chart-studio .studio-author-save [role=status] { font-size: .75rem; color: var(--studio-muted); text-align: end; }
 .sig-chart-studio .studio-author-save [data-dirty=true] { color: var(--studio-brass); }
 .sig-chart-studio .studio-author-save .btn.studio-save-button { background: linear-gradient(155deg,#ffe0a2,#d9b371); border: 1px solid #d5af6e; color: #251a0e; min-height: 40px; padding-inline: 18px; font-weight: 750; box-shadow: 0 2px 8px #16130b25; }
+.sig-chart-studio :is(.studio-author-head,.studio-editor-chart,.studio-author-overlay) .btn:not(.btn-ghost):not(.btn-danger) { background: linear-gradient(155deg,#ffe0a2,#d9b371); border: 1px solid #d5af6e; color: #251a0e; font-weight: 700; }
+.sig-chart-studio :is(.studio-author-head,.studio-editor-chart,.studio-author-overlay) .btn:not(.btn-ghost):not(.btn-danger):hover { filter: brightness(1.05); }
 .sig-chart-studio .studio-author-menu { position: relative; }
 .sig-chart-studio .studio-author-menu summary { list-style: none; cursor: pointer; padding: 8px 10px; border: 1px solid var(--studio-line); border-radius: 8px; min-height: 38px; }
 .sig-chart-studio .studio-author-menu summary::-webkit-details-marker { display:none; }
