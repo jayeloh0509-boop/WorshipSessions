@@ -89,9 +89,14 @@
 .sig-chart-studio .chart-reading-surface .chord-sheet-wrap .chord-sheet .chord { color: var(--studio-chart-chord) !important; }
 .sig-chart-studio .studio-author-status { display: flex; gap: 10px; color: var(--studio-muted); font: .72rem/1.2 var(--sig-font-sans); padding: 7px 10px; }
 .sig-chart-studio .studio-author-status span:first-child { color: var(--studio-ink); }
-.sig-chart-studio .chart-review-panel { background: var(--studio-panel); border-color: var(--studio-line); max-height: min(420px, 48dvh); overflow: auto; overscroll-behavior: contain; }
+.sig-chart-studio .studio-editor-chart .chart-review-panel { background: var(--studio-panel); border-color: var(--studio-line); border-left-color: var(--studio-brass); max-height: min(460px, 52dvh); overflow: auto; overscroll-behavior: contain; margin-bottom: 7px; }
+.sig-chart-studio .chart-review-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 4px; }
+.sig-chart-studio .chart-review-panel-head span { color: var(--studio-muted); background: var(--studio-paper); border: 1px solid var(--studio-line); padding: 2px 8px; border-radius: 6px; font-size: .72rem; }
+.sig-chart-studio .chart-review-panel-head .text-warning { color: var(--studio-brass); }
+.sig-chart-studio :is(.chart-normalization-workspace,.chart-import-preview) { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--studio-line); }
+.sig-chart-studio .studio-author-compare > div > strong { display: block; font-size: .74rem; color: var(--studio-muted); margin-top: 4px; }
 .sig-chart-studio .studio-author-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
-.sig-chart-studio .studio-author-compare pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--studio-paper); border: 1px solid var(--studio-line); margin: 4px 0; max-height: 190px; overflow: auto; }
+.sig-chart-studio .studio-author-compare pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--studio-paper); border: 1px solid var(--studio-line); margin: 4px 0; max-height: 140px; overflow: auto; }
 .sig-chart-studio .studio-author-overlay { position: fixed; inset: 0; margin: auto; color: var(--studio-ink); background: var(--studio-panel); border: 1px solid var(--studio-line); border-radius: 13px; width: min(520px, calc(100% - 20px)); max-height: 85dvh; padding: 18px; }
 .sig-chart-studio .studio-author-overlay::backdrop { background:#0009; }
 .sig-chart-studio .studio-author-overlay :is(p,pre) { margin-block: 12px; }
