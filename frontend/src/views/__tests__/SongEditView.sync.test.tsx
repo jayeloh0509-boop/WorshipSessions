@@ -146,7 +146,7 @@ describe('SongEditView two-way sync', () => {
     await renderEditor();
     const draft = '{title: QA}\n{key: G}\n[verse]\n[G]Original lyric';
     fireEvent.change(getEditor(), { target: { value: draft } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Review' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Review$/ }));
     fireEvent.click(screen.getByRole('button', { name: /Propose normalization/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
     expect(getEditor().value).not.toBe(draft);
@@ -163,7 +163,7 @@ describe('SongEditView two-way sync', () => {
     await act(async () => { render(<SongEditView songId={7} navigate={navigate} />); });
     const draft = '{title: QA}\n{key: G}\n[verse]\n[G]Unsaved lyric';
     fireEvent.change(getEditor(), { target: { value: draft } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Review' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Review$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Keep original' }));
     expect(getEditor().value).toBe(draft);
     expect(mockApiCall.mock.calls.some(([method]) => method === 'POST' || method === 'PUT')).toBe(false);

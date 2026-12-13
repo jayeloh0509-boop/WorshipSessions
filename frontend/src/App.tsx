@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from './context/AuthContext';
 import { useDemo } from './context/DemoContext';
@@ -133,6 +133,10 @@ export function App() {
   );
   const authSuccessView = getAuthSuccessView(songLibraryPreviewVariant, route.view);
   const [animClass, setAnimClass] = useState('');
+  const editorLeaveGuard = useRef<(() => boolean) | null>(null);
+  const registerEditorLeaveGuard = useCallback((guard: (() => boolean) | null) => {
+    editorLeaveGuard.current = guard;
+  }, []);
 
   useEffect(() => {
     if (songLibraryPreviewVariant !== 'premium') return;
@@ -170,7 +174,11 @@ export function App() {
 
   // Listen for hash changes
   useEffect(() => {
-    const onHashChange = () => {
+    const onHashChange = (event: HashChangeEvent) => {
+      if (editorLeaveGuard.current && !editorLeaveGuard.current()) {
+        history.replaceState(null, '', event.oldURL);
+        return;
+      }
       const newRoute = parseHash();
       // A legacy preview URL keeps an empty hash on the library until navigation
       // removes that query; the normal root remains Browse.
@@ -189,6 +197,9 @@ export function App() {
   }, [isSongLibraryPreview]);
 
   const navigate = useCallback((view: string, params: Record<string, string> = {}) => {
+    if (editorLeaveGuard.current && !editorLeaveGuard.current()) return;
+    // A programmatic transition is already approved; its hashchange must not prompt again.
+    editorLeaveGuard.current = null;
     const currentSearch = new URLSearchParams(location.search);
     const requestedPreview = currentSearch.get('preview');
     if (requestedPreview === 'song-library' || requestedPreview === 'song-library-premium') {
@@ -263,7 +274,7 @@ export function App() {
         );
       case 'song-edit':
         if (!params.id && !isAdmin) return <SongRequestsView navigate={navigate} />;
-        return <SongEditView songId={params.id ? parseInt(params.id) : undefined} navigate={navigate} />;
+        return <SongEditView key={params.id || 'new'} songId={params.id ? parseInt(params.id) : undefined} navigate={navigate} registerLeaveGuard={registerEditorLeaveGuard} />;
       case 'song-requests':
         return <SongRequestsView key={user.id} navigate={navigate} />;
       case 'correction':
@@ -350,7 +361,7 @@ export function App() {
     <>
       <a className="studio-skip-link" href="#app" onClick={(event) => { event.preventDefault(); document.getElementById('app')?.focus(); }}>Skip to content</a>
       <DemoBanner />
-      {route.view !== 'setlist-play' && <Nav view={route.view} navigate={navigate} />}
+      {route.view !== 'setlist-play' && <Nav view={route.view} navigate={navigate} canSignOut={() => editorLeaveGuard.current?.() ?? true} />}
       <motion.main
         key={`${route.view}:${route.params.id ?? ''}`}
         id="app"

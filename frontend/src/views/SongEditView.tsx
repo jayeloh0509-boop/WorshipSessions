@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef, useId } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -15,13 +15,21 @@ import { detectFormat, prepareForPersist, extractDirective, updateDirective } fr
 import { reviewChart } from '../lib/import';
 import { proposeNormalization } from '../lib/normalizer';
 import type { Song } from '../types';
+import { StudioSplitter } from '../components/StudioSplitter';
+import '../styles/signature-chart-studio.css';
 
 interface SongEditViewProps {
   songId?: number;
+  registerLeaveGuard?: (guard: (() => boolean) | null) => void;
   navigate: (view: string, params?: Record<string, string>) => void;
 }
 
-export function SongEditView({ songId, navigate }: SongEditViewProps) {
+function displayLanguage(code: string) {
+  try { return code ? new Intl.DisplayNames(['en'], { type: 'language' }).of(code) : '—'; }
+  catch { return code; }
+}
+
+export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditViewProps) {
   const apiCall = useApi();
   const { user, isAdmin } = useAuth();
   const { t } = useI18n();
@@ -42,7 +50,51 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
   const editor = useSongEditor();
   const { state, setInitialContent, handleContentChange, handleFieldChange, handleTagsChange, handleLanguageChange } =
     editor;
-  const normalization = proposeNormalization(normalizationSnapshot ?? state.content);
+  const normalization = useMemo(() => reviewOpen ? proposeNormalization(normalizationSnapshot ?? state.content) : null, [reviewOpen, normalizationSnapshot, state.content]);
+  const review = useMemo(() => reviewOpen ? reviewChart(state.content) : null, [reviewOpen, state.content]);
+  const [baseline, setBaseline] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const savingRef = useRef(false);
+  const leaveApproved = useRef(false);
+  const commands = useRef<{ undo: () => void; redo: () => void }>(null);
+  const [history, setHistory] = useState({ undo: false, redo: false });
+  const [syntaxOpen, setSyntaxOpen] = useState(false);
+  const syntaxId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const syntax = useRef<HTMLDialogElement>(null);
+  const reviewPane = useRef<HTMLElement>(null);
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const isDirty = state.content !== baseline || visibility !== (song?.visibility === 'private' ? 'private' : 'public');
+  const chartKey = extractDirective(state.content, 'key') || '—';
+
+  useEffect(() => {
+    const allowLeave = () => leaveApproved.current || (!savingRef.current && (!isDirty || window.confirm('Discard unsaved chart changes?')));
+    registerLeaveGuard?.(allowLeave);
+    function beforeUnload(e: BeforeUnloadEvent) {
+      if (!leaveApproved.current && (isDirty || savingRef.current)) { e.preventDefault(); e.returnValue = ''; }
+    }
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => { registerLeaveGuard?.(null); window.removeEventListener('beforeunload', beforeUnload); };
+  }, [isDirty, registerLeaveGuard]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => root.current?.style.setProperty('--studio-viewport', `${Math.round(viewport.height)}px`);
+    update();
+    viewport.addEventListener('resize', update);
+    return () => viewport.removeEventListener('resize', update);
+  }, []);
+  useEffect(() => { if (syntaxOpen && !syntax.current?.open) syntax.current?.showModal?.(); }, [syntaxOpen]);
+  useEffect(() => { if (reviewOpen) reviewPane.current?.focus({ preventScroll: true }); }, [reviewOpen]);
+  const mobileReview = useRef<HTMLButtonElement>(null);
+  const closeReview = () => {
+    setReviewOpen(false);
+    const trigger = mobileReview.current?.getClientRects().length ? mobileReview.current : reviewTrigger.current;
+    trigger?.focus();
+  };
+
 
   useEffect(() => {
     if (songId) {
@@ -60,6 +112,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           if (s.tags && !extractDirective(c, 'x_tags')) c = updateDirective(c, 'x_tags', s.tags);
           if (s.language && !extractDirective(c, 'x_language')) c = updateDirective(c, 'x_language', s.language);
 
+          setBaseline(c.replace(/\r\n?/g, "\n"));
           setInitialContent(c);
         })
         .catch((e) => {
@@ -78,6 +131,8 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
   }, [apiCall, user]);
 
   const save = async () => {
+    if (savingRef.current || !isOwner || (songId && !song)) return;
+    setSaveError(false);
     const { content } = state;
     if (!extractDirective(content, 'title')?.trim()) {
       toast(t('songEdit.titleRequired'), 'error');
@@ -108,6 +163,8 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
 
     const finalContent = prepareForPersist(content);
 
+    savingRef.current = true;
+    setSaving(true);
     try {
       if (song) {
         if (replacementPending && song.content !== finalContent) {
@@ -118,6 +175,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           format_detected: fmt,
           visibility,
         });
+        leaveApproved.current = true;
         toast(t('songEdit.saved'), 'success');
         navigate('song-view', { id: String(song.id) });
       } else {
@@ -126,18 +184,21 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           format_detected: fmt,
           visibility,
         });
+        leaveApproved.current = true;
         toast(t('songEdit.created'), 'success');
         navigate('song-view', { id: String(result.id) });
       }
     } catch (e) {
+      setSaveError(true);
       toast((e as Error).message, 'error');
-    }
+    } finally { savingRef.current = false; setSaving(false); }
   };
 
   const deleteSong = async () => {
     if (!song || !confirm(t('songEdit.confirmDelete'))) return;
     try {
       await apiCall('DELETE', `/api/songs/${song.id}`);
+      leaveApproved.current = true;
       toast(t('songEdit.deleted'));
       navigate('my-songs');
     } catch (e) {
@@ -146,6 +207,7 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
   };
 
   const cancel = () => {
+    if (!registerLeaveGuard && isDirty && !window.confirm('Discard unsaved chart changes?')) return;
     if (song) navigate('song-view', { id: String(song.id) });
     else navigate('my-songs');
   };
@@ -153,6 +215,8 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
   const isOwner = !song || (user && song && user.id === song.user_id);
 
   const saveAsVersion = async () => {
+    if (savingRef.current) return;
+    setSaveError(false);
     const { content } = state;
     const targetId = songId || song?.id;
     if (!targetId) return;
@@ -176,65 +240,70 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
 
     const finalContent = prepareForPersist(content);
 
+    savingRef.current = true;
+    setSaving(true);
     try {
       const result = await apiCall<{ id: number }>('POST', `/api/songs/${targetId}/version`, {
         content: finalContent,
       });
+      leaveApproved.current = true;
       toast('Version created successfully', 'success');
       navigate('song-view', { id: String(result.id) });
     } catch (e) {
+      setSaveError(true);
       toast((e as Error).message, 'error');
-    }
+    } finally { savingRef.current = false; setSaving(false); }
   };
 
   return (
-    <div className="studio-page studio-editor">
-      <div className="song-view-header">
-        <div className="song-view-nav">
-          <button className="btn btn-ghost btn-sm" onClick={cancel}>
-            &#8592; {t('songEdit.cancel')}
-          </button>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {isOwner && (
-              <button className="btn btn-sm" onClick={save}>
-                {t('songEdit.save')}
-              </button>
-            )}
-            {songId && (
-              <button
-                className="btn btn-sm"
-                style={{ borderColor: 'var(--chord)' }}
-                onClick={saveAsVersion}
-              >
-                {isAdmin && isOwner ? 'Save as New Version' : isAdmin ? 'Save as My Version' : 'Save as Private Version'}
-              </button>
-            )}
-          </div>
+    <div ref={root} className="studio-page studio-editor sig-chart-studio" data-mode={editorTab} onKeyDown={(e) => {
+      if (!syntaxOpen && !ocrOpen && !searchOpen && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault(); if (isOwner && !saving) void save();
+      }
+    }}>
+      <header className="studio-author-head">
+        <button type="button" className="btn btn-ghost btn-sm studio-author-back" onClick={cancel}>← {songId ? t('songEdit.cancel') : 'My Songs'}</button>
+        <div className="studio-author-identity">
+          <p className="studio-eyebrow">Chart studio</p>
+          <h1 className="song-view-title">
+            {state.title || (songId ? (isOwner ? t('songEdit.editSong') : 'Create Version') : t('songEdit.newSong'))}
+          </h1>
+          <p>{state.artist || 'Untitled artist'} <span aria-hidden="true">·</span> {visibility === 'private' ? 'Private' : 'Public'}</p>
         </div>
-        <p className="studio-eyebrow">Chart studio</p>
-        <h1 className="song-view-title">
-          {songId ? (isOwner ? t('songEdit.editSong') : 'Create Version') : t('songEdit.newSong')}
-        </h1>
-        <p className="studio-page-description">
-          Details first, then the chart. Nothing is written until you save.
-        </p>
-      </div>
+        <div className="studio-author-save">
+          <span role="status" data-dirty={isDirty}>{saving ? 'Saving…' : saveError ? 'Save failed · draft kept' : isDirty ? 'Unsaved changes' : song ? 'Saved' : 'New draft'}</span>
+          {isOwner && <button type="button" className="btn studio-save-button" disabled={saving || (!!songId && !song)} onClick={() => void save()}>{t('songEdit.save')}</button>}
+          {songId && song && <details className="studio-author-menu">
+            <summary aria-label="More chart actions">•••</summary>
+            <div className="studio-author-menu-items">
+              <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => void saveAsVersion()}>{isAdmin && isOwner ? 'Save as New Version' : isAdmin ? 'Save as My Version' : 'Save as Private Version'}</button>
+              {isOwner && (isAdmin || song.visibility === 'private') && <button type="button" className="btn btn-danger" disabled={saving} onClick={() => void deleteSong()}>{t('songEdit.deleteSong')}</button>}
+            </div>
+          </details>}
+        </div>
+      </header>
       <section className="studio-editor-details" aria-label="Song details">
-        <h2 className="studio-section-heading">Song details</h2>
+      <details className="studio-author-details">
+        <summary className="studio-author-meta">
+          <strong>Song details</strong><span>Chart key <b>{chartKey}</b></span><span>Recording key <b>{state.originalKey || '—'}</b></span><span>Tempo <b>{state.bpm ? `${state.bpm} BPM` : '—'}</b></span><span>Language <b>{displayLanguage(state.language)}</b></span>
+        </summary>
+      <div className="studio-author-fields" inert={saving || (!!songId && !song)}>
       <div className="edit-cols">
         <div className="field">
-          <label>{t('songEdit.titleLabel')}</label>
+          <label htmlFor="studio-field-title">{t('songEdit.titleLabel')}</label>
           <input
             type="text"
+            id="studio-field-title"
             value={state.title}
             onChange={(e) => handleFieldChange('title', e.target.value, editor.setTitle)}
             placeholder={t('songEdit.titlePlaceholder')}
           />
         </div>
         <div className="field">
-          <label>{t('songEdit.artistLabel')}</label>
+          <label htmlFor="studio-field-artist">{t('songEdit.artistLabel')}</label>
           <input
             type="text"
+            id="studio-field-artist"
             value={state.artist}
             onChange={(e) => handleFieldChange('artist', e.target.value, editor.setArtist)}
             placeholder={t('songEdit.artistPlaceholder')}
@@ -249,9 +318,10 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           />
         </div>
         <div className="field">
-          <label>BPM</label>
+          <label htmlFor="studio-field-bpm">BPM</label>
           <input
             type="number"
+            id="studio-field-bpm"
             value={state.bpm}
             onChange={(e) => handleFieldChange('tempo', e.target.value, editor.setBpm)}
             placeholder="e.g. 120"
@@ -271,10 +341,11 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
         />
       </div>
       <div className="field">
-        <label>YouTube URL</label>
+        <label htmlFor="studio-field-youtube">YouTube URL</label>
         <input
           type="url"
-          value={state.youtubeUrl}
+          id="studio-field-youtube"
+            value={state.youtubeUrl}
           onChange={(e) => handleFieldChange('x_youtube', e.target.value, editor.setYoutubeUrl)}
           placeholder="https://youtube.com/watch?v=..."
         />
@@ -300,91 +371,40 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
           )}
         </label>
       </div>
+      </div></details>
       </section>
-      <section className="studio-editor-chart" aria-label="Chart editor">
-        <h2 className="studio-section-heading">Chart</h2>
-      <div className="field">
-        <div className="chordpro-hint-row">
-          <p
-            className="chordpro-hint"
-            dangerouslySetInnerHTML={{
-              __html:
-                t('songEdit.chordproHint') +
-                ' You can also paste chords-over-lyrics or Ultimate Guitar format — it will be auto-converted.' +
-                ' For a run of bars, compact notation like <code>[| G D | Em C |]</code> expands each chord automatically.',
-            }}
-          />
-          {state.formatBadge && (
-            <span className={`format-badge ${state.formatBadge.cls}`}>{state.formatBadge.text}</span>
-          )}
+      <section className="studio-editor-chart" aria-label="Chart editor" inert={saving || (!!songId && !song)}>
+        <div className="studio-mobile-modes" role="group" aria-label="Chart workspace mode">
+          <button type="button" className="btn btn-ghost" aria-pressed={editorTab === 'edit'} onClick={() => setEditorTab('edit')}>Edit</button>
+          <button type="button" className="btn btn-ghost" aria-pressed={editorTab === 'preview'} onClick={() => { setEditorTab('preview'); setForceRender((n) => n + 1); }}>Preview</button>
+          <button type="button" ref={mobileReview} className="btn btn-ghost studio-mobile-review" aria-expanded={reviewOpen} aria-controls="studio-chart-review" onClick={() => reviewOpen ? closeReview() : setReviewOpen(true)}>Chart Review</button>
         </div>
-        {isAdmin && (
-          <div className="ocr-row">
-            {!songId && (
-              <button className="btn btn-sm" onClick={() => setSearchOpen(true)}>
-                &#128269; Search song library
-              </button>
-            )}
-            <button className="btn btn-sm" onClick={() => setOcrOpen(true)}>
-              &#128247; {songId ? 'Replace from image, PDF or text' : 'Import from image, PDF or text'}
-            </button>
-          </div>
-        )}
-        <div className="editor-tabs" role="tablist">
-          <button
-            className={`editor-tab${editorTab === 'edit' ? ' active' : ''}`}
-            role="tab"
-            aria-selected={editorTab === 'edit'}
-            onClick={() => setEditorTab('edit')}
-          >
-            Edit
-          </button>
-          <button
-            className={`editor-tab${editorTab === 'preview' ? ' active' : ''}`}
-            role="tab"
-            aria-selected={editorTab === 'preview'}
-            onClick={() => {
-              setEditorTab('preview');
-              setForceRender((n) => n + 1);
-            }}
-          >
-            Preview
-          </button>
-          <button
-            className="editor-tab"
-            role="tab"
-            onClick={() => setReviewOpen((open) => !open)}
-            aria-selected={reviewOpen}
-          >
-            Review
-          </button>
-        </div>
-        {reviewOpen && (
-          <div className="chart-review-panel" data-testid="chart-review-panel">
+        {reviewOpen && review && normalization && (
+          <section ref={reviewPane} id="studio-chart-review" tabIndex={-1} aria-label="Chart review" className="chart-review-panel" data-testid="chart-review-panel">
             <div className="chart-review-panel-head">
               <strong>Chart review</strong>
-              <span className={reviewChart(state.content).status === 'verified' ? 'text-success' : 'text-warning'}>
-                {reviewChart(state.content).status === 'verified' ? 'No structural warnings' : 'Needs review'}
+              <span className={review.status === 'verified' ? 'text-success' : 'text-warning'}>
+                {review.status === 'verified' ? 'No structural warnings' : 'Needs review'}
               </span>
             </div>
             <p className="muted-text">Review the source below. Nothing changes until you edit and save.</p>
-            {reviewChart(state.content).warnings.length > 0 && (
+            {review.warnings.length > 0 && (
               <ul className="chart-review-warnings">
-                {reviewChart(state.content).warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                {review.warnings.map((warning) => <li key={warning}>{warning}</li>)}
               </ul>
             )}
             <div className="chart-review-actions">
               <button className="btn btn-sm" onClick={() => { setNormalizationSnapshot(state.content); setNormalizationOpen(true); }} disabled={!normalization.changes.length}>Propose normalization{normalization.changes.length ? ` (${normalization.changes.length})` : ''}</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setNormalizationOpen(false); setNormalizationSnapshot(null); setReviewOpen(false); }}>Keep original</button>
-              <button className="btn btn-sm" onClick={() => setReviewOpen(false)}>Continue editing</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => { setNormalizationOpen(false); setNormalizationSnapshot(null); closeReview(); }}>Keep original</button>
+              <button className="btn btn-sm" onClick={closeReview}>Continue editing</button>
             </div>
             {normalizationOpen && (
               <div className="chart-normalization-workspace" data-testid="normalization-workspace">
                 <strong>Conservative normalization</strong>
                 <p className="muted-text">Only explicit, unambiguous section labels are proposed. Nothing is saved.</p>
-                <div className="editor-split">
-                  <pre aria-label="Original draft">{normalizationSnapshot ?? state.content}</pre>
-                  <pre aria-label="Proposed draft">{normalization.proposed}</pre>
+                <div className="studio-author-compare">
+                  <div><strong>Original draft</strong><pre aria-label="Original draft">{normalizationSnapshot ?? state.content}</pre></div>
+                  <div><strong>Proposed draft</strong><pre aria-label="Proposed draft">{normalization.proposed}</pre></div>
                 </div>
                 <ul>{normalization.changes.map((change) => <li key={change.line}>Line {change.line}: <code>{change.from}</code> → <code>{change.to}</code></li>)}</ul>
                 <div className="chart-review-actions">
@@ -397,42 +417,46 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
               <div className="chart-import-preview" data-testid="chart-import-preview">
                 <strong>Imported chart preview</strong>
                 <p className="muted-text">Compare the imported source before applying it. Your current draft remains unchanged.</p>
-                <div className="editor-split">
-                  <pre aria-label="Current draft">{state.content}</pre>
-                  <pre aria-label="Imported draft">{importPreview}</pre>
+                <div className="studio-author-compare">
+                  <div><strong>Current draft</strong><pre aria-label="Current draft">{state.content}</pre></div>
+                  <div><strong>Imported draft</strong><pre aria-label="Imported draft">{importPreview}</pre></div>
                 </div>
                 <div className="chart-review-actions">
-                  <button className="btn btn-sm" onClick={() => { handleContentChange(importPreview); setImportPreview(null); setReviewOpen(false); }}>Apply import to draft</button>
+                  <button className="btn btn-sm" onClick={() => { handleContentChange(importPreview); setImportPreview(null); closeReview(); }}>Apply import to draft</button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setImportPreview(null)}>Discard import</button>
                 </div>
               </div>
             )}
-          </div>
+          </section>
         )}
-        <div className="editor-split">
-          <div className={`cm-editor-wrap${editorTab === 'preview' ? ' editor-hidden' : ''}`} role="tabpanel">
+        <div className="studio-author-panes">
+          <section className="studio-source-pane cm-editor-wrap" aria-label="Chart source">
+        <div className="studio-author-tools" role="group" aria-label="Chart editing tools">
+          {isAdmin && <button type="button" className="btn btn-ghost btn-sm" aria-label={songId ? 'Replace from image, PDF or text' : 'Import from image, PDF or text'} onClick={() => setOcrOpen(true)}>↑ {songId ? 'Replace' : 'Import'}</button>}
+          {isAdmin && !songId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSearchOpen(true)}>Search song library</button>}
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!history.undo} onClick={() => commands.current?.undo()}>Undo</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!history.redo} onClick={() => commands.current?.redo()}>Redo</button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setSyntaxOpen(true)}>Syntax help</button>
+          <button ref={reviewTrigger} type="button" className="btn btn-ghost btn-sm studio-desktop-review" aria-expanded={reviewOpen} aria-controls="studio-chart-review" onClick={() => reviewOpen ? closeReview() : setReviewOpen(true)}>Review</button>
+        </div>
+            {songId && !song ? <p role="status">Loading chart…</p> :
             <CodeMirrorEditor
+              ref={commands}
+              onHistoryChange={(undo, redo) => setHistory({ undo, redo })}
               value={state.content}
               onChange={handleContentChange}
               darkMode={theme === 'dark'}
               placeholder={
                 'Paste any format:\n\nChordPro:  [G]Let it [D]be\n\nOr chords over lyrics:\n  G        D\n  Let it be'
               }
-            />
-          </div>
-          <div className={`editor-preview-wrap${editorTab === 'edit' ? ' editor-hidden' : ''}`} role="tabpanel">
-            <EditorPreview content={state.content} forceRender={forceRender} />
-          </div>
+            />}
+          </section>
+          <StudioSplitter />
+          <section className="studio-preview-pane editor-preview-wrap" aria-label="Rendered chart preview">
+            <EditorPreview content={state.content} forceRender={forceRender} studio />
+          </section>
         </div>
-      </div>
-      {song && isOwner && (isAdmin || song.visibility === 'private') && (
-        <>
-          <hr className="divider" />
-          <button className="btn btn-danger btn-sm" onClick={deleteSong}>
-            {t('songEdit.deleteSong')}
-          </button>
-        </>
-      )}
+        <footer className="studio-author-status"><span>ChordPro</span><span>{state.formatBadge?.text === 'ChordPro' ? (isDirty ? 'Draft not saved' : 'Source chart') : state.formatBadge?.text || 'Add chords and lyrics to begin'}</span></footer>
       {isAdmin && ocrOpen && (
         <OcrModal
           onResult={(text, lang, method) => {
@@ -474,6 +498,13 @@ export function SongEditView({ songId, navigate }: SongEditViewProps) {
         />
       )}
       </section>
+      {syntaxOpen && <dialog ref={syntax} className="studio-author-overlay" aria-labelledby={syntaxId} onCancel={(e) => { e.preventDefault(); setSyntaxOpen(false); }}>
+        <h2 id={syntaxId}>ChordPro syntax</h2>
+        <p>Put metadata at the top and a bracketed chord just before the word or syllable it belongs to.</p>
+        <pre>{'{title: Harbour Lantern}\n{key: Eb}\n\nVerse 1\n[Eb]Before the [Bb/D]harbour wakes\n\nIntro\n| [Ebadd9] / / / | [Bb/D] / [Cm7] / |\n\nRepeat Verse 1 x2'}</pre>
+        <p>Use plain section headings. The editor also accepts pasted chords-over-lyrics and compact bar groups.</p>
+        <button type="button" className="btn" autoFocus onClick={() => setSyntaxOpen(false)}>Close help</button>
+      </dialog>}
       {isAdmin && searchOpen && (
         <SongSearchModal onImport={(content) => setInitialContent(content)} onClose={() => setSearchOpen(false)} />
       )}

@@ -7,6 +7,7 @@ import { recordSongOpened } from '../lib/songActivity';
 import logoSvg from '../assets/logo.svg?raw';
 
 interface NavProps {
+  canSignOut?: () => boolean;
   view: string;
   navigate: (view: string, params?: Record<string, string>) => void;
 }
@@ -21,7 +22,7 @@ const TOOL_ITEMS = [
 ];
 const TOOL_VIEWS = ['tools', ...TOOL_ITEMS.map((t) => t.view)];
 
-export function Nav({ view, navigate }: NavProps) {
+export function Nav({ view, navigate, canSignOut }: NavProps) {
   const { user, isAdmin, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -288,6 +289,7 @@ export function Nav({ view, navigate }: NavProps) {
                     <button
                       className="nav-drawer-item"
                       onClick={() => {
+                        if (canSignOut && !canSignOut()) return;
                         logout();
                         go('browse');
                       }}

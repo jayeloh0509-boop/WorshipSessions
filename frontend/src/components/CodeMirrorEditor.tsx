@@ -1,7 +1,8 @@
-import { useRef, useEffect } from 'react';
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap, placeholder as cmPlaceholder } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { useRef, useEffect, useImperativeHandle } from 'react';
+import type { Ref } from 'react';
+import { Compartment, EditorState, Transaction } from '@codemirror/state';
+import { EditorView, highlightActiveLine, keymap, lineNumbers, placeholder as cmPlaceholder } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
 import { bracketMatching } from '@codemirror/language';
 import { chordProLanguage, chordProHighlightStyle } from '../lib/chordpro-lang';
 
@@ -10,7 +11,12 @@ interface CodeMirrorEditorProps {
   onChange: (value: string) => void;
   darkMode: boolean;
   placeholder?: string;
+  ref?: Ref<{ undo: () => void; redo: () => void }>;
+  onHistoryChange?: (undoable: boolean, redoable: boolean) => void;
 }
+
+const appearance = new Compartment();
+const externalEdit = Transaction.userEvent.of('input.studio');
 
 const cvTheme = EditorView.theme({
   '&': {
@@ -20,7 +26,7 @@ const cvTheme = EditorView.theme({
   '.cm-content': { padding: '12px 0', minHeight: '300px' },
   '.cm-focused': { outline: 'none' },
   '.cm-scroller': { overflow: 'auto' },
-  '.cm-gutters': { display: 'none' },
+
   '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--accent)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
     background: 'var(--accent-bg) !important',
@@ -42,12 +48,20 @@ const lightTheme = EditorView.theme(
   { dark: false },
 );
 
-export function CodeMirrorEditor({ value, onChange, darkMode, placeholder }: CodeMirrorEditorProps) {
+export function CodeMirrorEditor({ value, onChange, darkMode, placeholder, ref, onHistoryChange }: CodeMirrorEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const valueRef = useRef(value);
   const placeholderRef = useRef(placeholder);
+  const historyRef = useRef(onHistoryChange);
+  const initialDark = useRef(darkMode);
+  useEffect(() => { historyRef.current = onHistoryChange; }, [onHistoryChange]);
+
+  useImperativeHandle(ref, () => ({
+    undo: () => { if (viewRef.current) undo(viewRef.current); },
+    redo: () => { if (viewRef.current) redo(viewRef.current); },
+  }), []);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -63,18 +77,22 @@ export function CodeMirrorEditor({ value, onChange, darkMode, placeholder }: Cod
     if (!containerRef.current) return;
 
     const updateListener = EditorView.updateListener.of((update) => {
-      if (update.docChanged) {
+      if (update.docChanged && !update.transactions.some((tr) => tr.annotation(Transaction.userEvent) === 'input.studio')) {
         onChangeRef.current(update.state.doc.toString());
       }
+      if (update.docChanged) historyRef.current?.(undoDepth(update.state) > 0, redoDepth(update.state) > 0);
     });
 
     const extensions = [
       cvTheme,
-      darkMode ? darkTheme : lightTheme,
+      appearance.of(initialDark.current ? darkTheme : lightTheme),
       chordProLanguage,
       chordProHighlightStyle,
       bracketMatching(),
       history(),
+      lineNumbers(),
+      highlightActiveLine(),
+      EditorView.contentAttributes.of({ 'aria-label': 'ChordPro source', spellcheck: 'false', autocapitalize: 'off' }),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       updateListener,
       EditorView.lineWrapping,
@@ -89,6 +107,9 @@ export function CodeMirrorEditor({ value, onChange, darkMode, placeholder }: Cod
       view.destroy();
       viewRef.current = null;
     };
+  }, []);
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: appearance.reconfigure(darkMode ? darkTheme : lightTheme) });
   }, [darkMode]);
 
   // Sync external value changes (OCR import, initial load) into CodeMirror
@@ -98,7 +119,12 @@ export function CodeMirrorEditor({ value, onChange, darkMode, placeholder }: Cod
     const currentDoc = view.state.doc.toString();
     // Skip if value matches what's already in the editor (avoids cursor jump on typing)
     if (value === currentDoc) return;
-    view.dispatch({ changes: { from: 0, to: currentDoc.length, insert: value } });
+    let from = 0;
+    while (from < currentDoc.length && from < value.length && currentDoc[from] === value[from]) from++;
+    let to = currentDoc.length;
+    let end = value.length;
+    while (to > from && end > from && currentDoc[to - 1] === value[end - 1]) { to--; end--; }
+    view.dispatch({ changes: { from, to, insert: value.slice(from, end) }, annotations: externalEdit });
   }, [value]);
 
   return <div ref={containerRef} className="cm-editor-container" />;

@@ -1,0 +1,120 @@
+/* Signature Chart Studio — workspace chrome never colours another chart surface. */
+#app.app-with-nav:has(.sig-chart-studio) { max-width: none; padding: 15px clamp(12px, 2vw, 30px) 16px; }
+.sig-chart-studio.studio-page {
+  --studio-shell: #0c2525;
+  --studio-panel: #102929;
+  --studio-paper: #101d21;
+  --studio-ink: #edf1e9;
+  --studio-muted: #b5c4bf;
+  --studio-line: #355053;
+  --studio-hover: #223b3c;
+  --studio-brass: #edcc8e;
+  --studio-source-chord: #edcf86;
+  --studio-source-meta: #aac7ea;
+  --studio-source-heading: #e0d3ab;
+  width: 100%; max-width: 1600px; margin: 0 auto; min-width: 0;
+  color: var(--studio-ink); font-family: var(--sig-font-sans, system-ui, sans-serif);
+  isolation: isolate;
+}
+[data-theme='light'] .sig-chart-studio {
+  --studio-shell: #e8eee6; --studio-panel: #f4f4eb; --studio-paper: #fcfaf3;
+  --studio-ink: #173337; --studio-muted: #445b5b; --studio-line: #bac9bc;
+  --studio-hover: #deeae0; --studio-brass: #8a5b23;
+  --studio-source-chord: #815018; --studio-source-meta: #285582; --studio-source-heading: #205e5a;
+}
+.sig-chart-studio .studio-author-head {
+  position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: 'back back' 'identity actions'; align-items: end; gap: 6px 16px;
+  padding: 7px clamp(12px,2vw,24px) 16px; border: 1px solid var(--studio-line); border-radius: 17px 17px 10px 10px;
+  background: radial-gradient(ellipse at 77% -75%, #dd9c4566 0%, transparent 58%),
+    linear-gradient(164deg, transparent 52%, #85b3a51a 52.2%, #09191c12 54%),
+    linear-gradient(112deg, var(--studio-shell), var(--studio-panel));
+}
+[data-theme='light'] .sig-chart-studio .studio-author-head {
+  background: radial-gradient(ellipse at 78% -65%, #dfb6708c, transparent 62%),
+    linear-gradient(164deg, transparent 52%, #7c9e8833 52.2%, #faf3e400 55%), linear-gradient(112deg,#edf2e8,#f4eddb);
+}
+.sig-chart-studio .studio-author-back { grid-area: back; justify-self: start; padding-inline: 0; }
+.sig-chart-studio .studio-author-identity { grid-area: identity; min-width: 0; }
+.sig-chart-studio .studio-author-identity .studio-eyebrow { color: var(--studio-brass); margin: 0 0 5px; }
+.sig-chart-studio .studio-author-identity h1 { color: var(--studio-ink); font: 400 clamp(28px,5vw,55px)/1.04 var(--font-serif,Georgia,serif); letter-spacing: -.042em; overflow-wrap: anywhere; margin: 0 0 5px; }
+.sig-chart-studio .studio-author-identity > p:last-child { color: var(--studio-muted); font-size: .82rem; }
+.sig-chart-studio .studio-author-save { grid-area: actions; display: flex; align-items: center; gap: 8px; }
+.sig-chart-studio .studio-author-save [role=status] { font-size: .75rem; color: var(--studio-muted); text-align: end; }
+.sig-chart-studio .studio-author-save [data-dirty=true] { color: var(--studio-brass); }
+.sig-chart-studio .studio-author-save .btn.studio-save-button { background: linear-gradient(155deg,#ffe0a2,#d9b371); border: 1px solid #d5af6e; color: #251a0e; min-height: 40px; padding-inline: 18px; font-weight: 750; box-shadow: 0 2px 8px #16130b25; }
+.sig-chart-studio .studio-author-menu { position: relative; }
+.sig-chart-studio .studio-author-menu summary { list-style: none; cursor: pointer; padding: 8px 10px; border: 1px solid var(--studio-line); border-radius: 8px; min-height: 38px; }
+.sig-chart-studio .studio-author-menu summary::-webkit-details-marker { display:none; }
+.sig-chart-studio .studio-author-menu-items { position: absolute; z-index: 7; top: calc(100% + 4px); right: 0; min-width: max-content; padding: 5px; display: grid; gap: 3px; border-radius: 8px; background: var(--studio-panel); box-shadow: 0 10px 24px #0003; border: 1px solid var(--studio-line); }
+.sig-chart-studio .studio-editor-details { margin: 9px 0; padding: 0; border: 0; background: transparent; }
+.sig-chart-studio .studio-author-details { background: var(--studio-panel); border: 1px solid var(--studio-line); border-radius: 10px; }
+.sig-chart-studio .studio-author-meta { cursor: pointer; padding: 8px 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; min-height: 40px; color: var(--studio-muted); list-style: none; font-size: .77rem; }
+.sig-chart-studio .studio-author-meta::-webkit-details-marker { display:none; }
+.sig-chart-studio .studio-author-meta strong { color: var(--studio-ink); }
+.sig-chart-studio .studio-author-meta strong::before { content: '›'; display: inline-block; margin-right: 10px; transition: transform 130ms ease-out; }
+.sig-chart-studio .studio-author-details[open] .studio-author-meta strong::before { transform: rotate(90deg); }
+.sig-chart-studio .studio-author-meta b { color: var(--studio-ink); margin-left: 4px; }
+.sig-chart-studio .studio-author-fields { padding: 12px; border-top: 1px solid var(--studio-line); animation: studio-reveal 160ms ease-out; }
+@keyframes studio-reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.sig-chart-studio .studio-author-fields .field { margin-bottom: 8px; }
+.sig-chart-studio .studio-editor-chart { padding: 0; border: 0; background: none; min-width: 0; }
+.sig-chart-studio .studio-author-panes { --studio-split: 50%; display: grid; grid-template-columns: minmax(0,var(--studio-split)) 12px minmax(0,1fr); height: max(335px,calc(var(--studio-viewport,100dvh) - 257px)); }
+.sig-chart-studio :is(.studio-source-pane,.studio-preview-pane) { min-width: 0; min-height: 0; border: 1px solid var(--studio-line); border-radius: 11px; background: var(--studio-paper); overflow: hidden; display: flex; flex-direction: column; }
+.sig-chart-studio :is(.studio-author-tools,.studio-preview-toolbar) { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: var(--studio-panel); border-bottom: 1px solid var(--studio-line); padding: 7px; min-height: 48px; }
+.sig-chart-studio :is(.studio-author-tools,.studio-preview-toolbar,.studio-mobile-modes) .btn { color: var(--studio-ink); border: 1px solid var(--studio-line); padding: 4px 8px; min-height: 30px; font: 650 .74rem/1.1 var(--sig-font-sans, system-ui); }
+.sig-chart-studio :is(.studio-author-tools,.studio-preview-toolbar,.studio-mobile-modes) .btn:is(:hover,[aria-pressed=true],[aria-expanded=true]) { background: var(--studio-hover); }
+.sig-chart-studio :is(button,summary,select,.studio-splitter):focus-visible { outline: 2px solid var(--studio-brass); outline-offset: 2px; }
+.sig-chart-studio .studio-splitter { cursor: ew-resize; touch-action: none; display: grid; place-items: center; border-radius: 6px; }
+.sig-chart-studio .studio-splitter::after { content: ''; width: 3px; border-radius: 9px; height: 42px; background: var(--studio-line); }
+.sig-chart-studio .studio-splitter:is(:hover,:focus-visible)::after { background: var(--studio-brass); }
+.sig-chart-studio .cm-editor-container { flex: 1; min-height: 0; }
+.sig-chart-studio .cm-editor { height: 100%; min-height: 0; background: var(--studio-paper); color: var(--studio-ink); }
+.sig-chart-studio .cm-content { min-height: 0; line-height: 1.55; }
+.sig-chart-studio .cm-line { padding-inline: 9px; }
+.sig-chart-studio .cm-gutters { background: var(--studio-paper); color: var(--studio-muted); border-right: 1px solid var(--studio-line); }
+.sig-chart-studio .cm-activeLine { background: var(--studio-hover); }
+.sig-chart-studio .cm-scroller { overflow: auto; overscroll-behavior: contain; }
+.sig-chart-studio .editor-preview { overflow: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 0; background: var(--studio-paper); }
+.sig-chart-studio .editor-preview-empty { padding: 30px 14px; }
+.sig-chart-studio .studio-preview-toolbar { position: sticky; top: 0; z-index: 2; margin: 0; }
+.sig-chart-studio .studio-chart-tone { color: var(--studio-muted); display: inline-flex; align-items: center; gap: 5px; padding-inline: 3px; font-size: .74rem; }
+.sig-chart-studio .studio-chart-tone select { background: var(--studio-panel); color: var(--studio-ink); min-height: 29px; border: 1px solid var(--studio-line); padding-inline: 4px; width: auto; border-radius: 6px; }
+.sig-chart-studio .chart-reading-surface { width: 100%; max-width: none; margin: 0; }
+.sig-chart-studio .chart-reading-surface > .chord-sheet-wrap { min-height: 100%; border-radius: 0; padding: clamp(12px,3vw,29px); background: var(--studio-chart-bg); --accent-chord: var(--studio-chart-chord); }
+.sig-chart-studio .chord-sheet-dark { --studio-chart-bg: #101d21; --studio-chart-ink: #f4f1e6; --studio-chart-chord: #f0cc7f; --studio-chart-heading: #d1ddd6; }
+.sig-chart-studio .chord-sheet-paper { --studio-chart-bg: #fcf8eb; --studio-chart-ink: #243536; --studio-chart-chord: #76501d; --studio-chart-heading: #38534f; }
+.sig-chart-studio .chart-reading-surface .chord-sheet-wrap .chord-sheet .lyrics { color: var(--studio-chart-ink); }
+.sig-chart-studio .chart-reading-surface .chord-sheet-wrap .chord-sheet .label { color: var(--studio-chart-heading) !important; }
+.sig-chart-studio .chart-reading-surface .chord-sheet-wrap .chord-sheet .chord { color: var(--studio-chart-chord) !important; }
+.sig-chart-studio .studio-author-status { display: flex; gap: 10px; color: var(--studio-muted); font: .72rem/1.2 var(--sig-font-sans); padding: 7px 10px; }
+.sig-chart-studio .studio-author-status span:first-child { color: var(--studio-ink); }
+.sig-chart-studio .chart-review-panel { background: var(--studio-panel); border-color: var(--studio-line); max-height: min(420px, 48dvh); overflow: auto; overscroll-behavior: contain; }
+.sig-chart-studio .studio-author-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.sig-chart-studio .studio-author-compare pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--studio-paper); border: 1px solid var(--studio-line); margin: 4px 0; max-height: 190px; overflow: auto; }
+.sig-chart-studio .studio-author-overlay { position: fixed; inset: 0; margin: auto; color: var(--studio-ink); background: var(--studio-panel); border: 1px solid var(--studio-line); border-radius: 13px; width: min(520px, calc(100% - 20px)); max-height: 85dvh; padding: 18px; }
+.sig-chart-studio .studio-author-overlay::backdrop { background:#0009; }
+.sig-chart-studio .studio-author-overlay :is(p,pre) { margin-block: 12px; }
+.sig-chart-studio .studio-author-overlay pre { white-space: pre-wrap; padding: 10px; background: var(--studio-paper); border: 1px solid var(--studio-line); }
+.sig-chart-studio .studio-mobile-modes { display: none; }
+@media (max-width: 840px) {
+  #app.app-with-nav:has(.sig-chart-studio) { padding: 8px 8px 56px; }
+  .sig-chart-studio .studio-author-head { top: 0; padding: 4px 8px 8px; gap: 3px 6px; }
+  .sig-chart-studio .studio-author-identity h1 { font-size: clamp(25px,7vw,34px); }
+  .sig-chart-studio .studio-author-save { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 116px; }
+  .sig-chart-studio .studio-author-save [role=status] { flex-basis: 100%; font-size:.64rem; }
+  .sig-chart-studio .studio-author-save .btn.studio-save-button { min-height: 40px; padding-inline: 11px; }
+  .sig-chart-studio .studio-author-meta { gap: 4px 9px; }
+  .sig-chart-studio .studio-author-meta span:nth-last-child(-n+2) { display: none; }
+  .sig-chart-studio .studio-author-meta strong { flex-shrink: 0; }
+  .sig-chart-studio .studio-mobile-modes { display: flex; gap: 5px; margin-bottom: 5px; }
+  .sig-chart-studio .studio-mobile-modes .btn { min-height: 40px; flex: 1; }
+  .sig-chart-studio .studio-mobile-modes .studio-mobile-review { flex: 0 1 auto; }
+  .sig-chart-studio .studio-author-panes { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); height: max(180px,calc(var(--studio-viewport,100dvh) - 242px)); }
+  .sig-chart-studio .studio-splitter, .sig-chart-studio[data-mode='edit'] .studio-preview-pane, .sig-chart-studio[data-mode='preview'] .studio-source-pane { display: none; }
+  .sig-chart-studio .studio-author-tools .studio-desktop-review { display: none; }
+  .sig-chart-studio .cm-editor { font-size: 16px; }
+  .sig-chart-studio :is(.studio-author-tools,.studio-preview-toolbar) .btn { min-height: 40px; }
+  .sig-chart-studio .studio-author-compare { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .sig-chart-studio .studio-author-fields { animation: none; } .sig-chart-studio .studio-author-meta strong::before { transition: none; } }
