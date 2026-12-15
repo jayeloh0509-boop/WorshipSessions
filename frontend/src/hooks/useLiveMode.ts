@@ -34,9 +34,13 @@ export function useLiveMode(targetRef: React.RefObject<HTMLElement | null>) {
   const [active, setActive] = useState(readPersistedActive);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
-  const [fullscreenActive, setFullscreenActive] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
-  const fullscreenSupported = typeof document !== 'undefined' && typeof document.documentElement?.requestFullscreen === 'function';
-  const wakeLockSupported = typeof navigator !== 'undefined' && typeof (navigator as WakeLockCapableNavigator).wakeLock?.request === 'function';
+  const [fullscreenActive, setFullscreenActive] = useState(
+    () => typeof document !== 'undefined' && !!document.fullscreenElement,
+  );
+  const fullscreenSupported =
+    typeof document !== 'undefined' && typeof document.documentElement?.requestFullscreen === 'function';
+  const wakeLockSupported =
+    typeof navigator !== 'undefined' && typeof (navigator as WakeLockCapableNavigator).wakeLock?.request === 'function';
   const wakeLockRef = useRef<WakeLockHandle | null>(null);
   const wakeLockRequestRef = useRef<Promise<boolean> | null>(null);
   const activeRef = useRef(active);
@@ -95,11 +99,13 @@ export function useLiveMode(targetRef: React.RefObject<HTMLElement | null>) {
     setActive(true);
     setControlsVisible(false);
     persistActive(true);
-    await requestWakeLock();
+    // Fullscreen needs the initiating gesture; a pending wake lock must not delay it.
+    void requestWakeLock();
     const target = targetRef.current;
     if (target?.requestFullscreen && !document.fullscreenElement) {
       try {
         await target.requestFullscreen();
+        if (!activeRef.current && document.fullscreenElement === target) await document.exitFullscreen?.();
       } catch {
         /* fullscreen is optional */
       }

@@ -140,6 +140,7 @@ describe('SetlistPlayView', () => {
     expect(revealedExits).toHaveLength(1);
     expect(revealedExits[0]).toBeVisible();
     fireEvent.click(revealedExits[0]);
+    fireEvent.click(screen.getByRole('button', { name: /leave performance/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: /start live mode/i })).toBeInTheDocument());
   });
 
@@ -158,7 +159,7 @@ describe('SetlistPlayView', () => {
     expect(progress).toHaveAttribute('aria-valuemax', '2');
     expect(progress).toHaveAttribute('aria-valuenow', '1');
     expect(progress).toHaveAttribute('aria-valuetext', 'Song 1 of 2: Song 1');
-    expect(progress.firstElementChild).toHaveStyle({ width: '50%' });
+    expect(progress).toHaveTextContent('1 / 2');
 
     (useSetlistPlayer as Mock).mockReturnValue({
       setlist: { id: 1, title: 'Test Setlist', entries: [{ entry_id: 1 }, { entry_id: 2 }] },
@@ -177,7 +178,7 @@ describe('SetlistPlayView', () => {
     rerender(<SetlistPlayView setlistId={1} navigate={navigate} />);
     expect(progress).toHaveAttribute('aria-valuenow', '2');
     expect(progress).toHaveAttribute('aria-valuetext', 'Song 2 of 2: Song 2');
-    expect(progress.firstElementChild).toHaveStyle({ width: '100%' });
+    expect(progress).toHaveTextContent('2 / 2');
   });
 
   it('reveals the toolbar while Live Mode is active', async () => {
@@ -241,35 +242,35 @@ describe('SetlistPlayView', () => {
     vi.useFakeTimers();
     try {
       const next = vi.fn();
-    (useSetlistPlayer as Mock).mockReturnValue({
-      setlist: { id: 1, title: 'Test Setlist', entries: [{ entry_id: 1 }, { entry_id: 2 }] },
-      entry: { entry_id: 1, title: 'Song 1', content: 'C G', transpose: 0 },
-      index: 0,
-      total: 2,
-      goTo: vi.fn(),
-      prev: vi.fn(),
-      next,
-      exit: vi.fn(),
-      updateEntry: mockUpdateEntry,
-      isModified: false,
-      saveOnline: vi.fn(),
-      saveLocal: vi.fn(),
-    });
+      (useSetlistPlayer as Mock).mockReturnValue({
+        setlist: { id: 1, title: 'Test Setlist', entries: [{ entry_id: 1 }, { entry_id: 2 }] },
+        entry: { entry_id: 1, title: 'Song 1', content: 'C G', transpose: 0 },
+        index: 0,
+        total: 2,
+        goTo: vi.fn(),
+        prev: vi.fn(),
+        next,
+        exit: vi.fn(),
+        updateEntry: mockUpdateEntry,
+        isModified: false,
+        saveOnline: vi.fn(),
+        saveLocal: vi.fn(),
+      });
 
-    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
-    fireEvent.click(screen.getByRole('button', { name: /start live mode/i }));
-    const nextButton = screen.getByRole('button', { name: /next song/i });
-    fireEvent.pointerDown(nextButton, { pointerType: 'touch' });
-    fireEvent.pointerUp(nextButton, { pointerType: 'touch' });
-    fireEvent.click(nextButton);
-    expect(next).not.toHaveBeenCalled();
+      render(<SetlistPlayView setlistId={1} navigate={navigate} />);
+      fireEvent.click(screen.getByRole('button', { name: /start live mode/i }));
+      const nextButton = screen.getByRole('button', { name: /next song/i });
+      fireEvent.pointerDown(nextButton, { pointerType: 'touch' });
+      fireEvent.pointerUp(nextButton, { pointerType: 'touch' });
+      fireEvent.click(nextButton);
+      expect(next).not.toHaveBeenCalled();
 
-    fireEvent.pointerDown(nextButton, { pointerType: 'touch' });
-    vi.advanceTimersByTime(450);
-    expect(next).toHaveBeenCalledOnce();
-    fireEvent.pointerUp(nextButton, { pointerType: 'touch' });
-    fireEvent.click(nextButton);
-    expect(next).toHaveBeenCalledOnce();
+      fireEvent.pointerDown(nextButton, { pointerType: 'touch' });
+      vi.advanceTimersByTime(450);
+      expect(next).toHaveBeenCalledOnce();
+      fireEvent.pointerUp(nextButton, { pointerType: 'touch' });
+      fireEvent.click(nextButton);
+      expect(next).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
@@ -318,7 +319,10 @@ describe('SetlistPlayView', () => {
     const scroll = within(navigation).getByRole('toolbar', { name: /auto-scroll controls/i });
     fireEvent.click(within(scroll).getByRole('button', { name: /close auto-scroll controls/i }));
     expect(screen.queryByRole('toolbar', { name: /auto-scroll controls/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /show auto-scroll controls/i })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /show auto-scroll controls/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(within(navigation).getByRole('button', { name: /exit live mode/i })).toBeInTheDocument();
   });
 
@@ -497,5 +501,65 @@ describe('SetlistPlayView', () => {
       fireEvent.click(await screen.findByRole('button', { name: /show chart controls/i }));
       expect(screen.getByRole('list', { name: /song queue/i })).toBeInTheDocument();
     });
+  });
+
+  it('preserves the reading viewport scroll position when chart controls are hidden again', async () => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: vi.fn().mockResolvedValue({ release: vi.fn(), addEventListener: vi.fn() }) },
+    });
+
+    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    fireEvent.click(screen.getByRole('button', { name: /start live mode/i }));
+
+    const viewport = await screen.findByTestId('live-mode-chart-viewport');
+    // jsdom does no layout, so back scrollTop with a real accessor.
+    let scrollTop = 268;
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /show chart controls/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hide chart controls/i }));
+
+    const afterHide = screen.getByTestId('live-mode-chart-viewport');
+    fireEvent.keyDown(document, { key: 'e' });
+    expect(screen.getByTestId('live-mode-chart-viewport')).toBe(viewport);
+    expect(afterHide).toBe(viewport);
+    expect(afterHide.scrollTop).toBe(268);
+    expect(afterHide).toHaveClass('active');
+  });
+
+  it('prevents accidental exit from Live Mode with a confirmation prompt', async () => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: vi.fn().mockResolvedValue({ release: vi.fn(), addEventListener: vi.fn() }) },
+    });
+
+    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    fireEvent.click(screen.getByRole('button', { name: /start live mode/i }));
+
+    const exits = await screen.findAllByRole('button', { name: 'Exit Live Mode' });
+    expect(exits).toHaveLength(1);
+
+    fireEvent.click(exits[0]);
+    const stay = await screen.findByRole('button', { name: /stay in live mode/i });
+    expect(screen.getByRole('button', { name: /leave performance/i })).toBeInTheDocument();
+    expect(screen.getByTestId('setlist-play-container')).toHaveClass('live-mode');
+
+    fireEvent.click(stay);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /leave performance/i })).not.toBeInTheDocument());
+    expect(screen.getByTestId('setlist-play-container')).toHaveClass('live-mode');
+    expect(screen.getByTestId('live-mode-chart-viewport')).toHaveClass('active');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exit Live Mode' }));
+    fireEvent.click(await screen.findByRole('button', { name: /leave performance/i }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /start live mode/i })).toBeInTheDocument());
+    expect(screen.getByTestId('setlist-play-container')).not.toHaveClass('live-mode');
   });
 });

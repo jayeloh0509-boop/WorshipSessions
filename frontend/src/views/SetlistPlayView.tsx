@@ -1,5 +1,6 @@
+import { useChartTone } from '../hooks/useChartTone';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -66,23 +67,43 @@ export function SetlistPlayView({
     }
   });
   const [holdToAdvance, setHoldToAdvance] = useState(() => {
-    try { return localStorage.getItem('worshipsessions-hold-to-advance') !== 'false'; } catch { return true; }
+    try {
+      return localStorage.getItem('worshipsessions-hold-to-advance') !== 'false';
+    } catch {
+      return true;
+    }
   });
   const changeHoldToAdvance = useCallback((value: boolean) => {
     setHoldToAdvance(value);
-    try { localStorage.setItem('worshipsessions-hold-to-advance', String(value)); } catch { /* optional storage */ }
+    try {
+      localStorage.setItem('worshipsessions-hold-to-advance', String(value));
+    } catch {
+      /* optional storage */
+    }
   }, []);
   const [highContrast, setHighContrast] = useState(() => {
-    try { return localStorage.getItem('worshipsessions-high-contrast') === 'true'; } catch { return false; }
+    try {
+      return localStorage.getItem('worshipsessions-high-contrast') === 'true';
+    } catch {
+      return false;
+    }
   });
   const changeHighContrast = useCallback((value: boolean) => {
     setHighContrast(value);
-    try { localStorage.setItem('worshipsessions-high-contrast', String(value)); } catch { /* best-effort */ }
+    try {
+      localStorage.setItem('worshipsessions-high-contrast', String(value));
+    } catch {
+      /* best-effort */
+    }
   }, []);
   const changeLineSpacing = useCallback((delta: number) => {
     setLineSpacing((current) => {
       const next = Math.max(1.1, Math.min(2.2, Math.round((current + delta) * 10) / 10));
-      try { localStorage.setItem('worshipsessions-line-spacing', String(next)); } catch { /* best-effort */ }
+      try {
+        localStorage.setItem('worshipsessions-line-spacing', String(next));
+      } catch {
+        /* best-effort */
+      }
       return next;
     });
   }, []);
@@ -95,21 +116,38 @@ export function SetlistPlayView({
   const [slNashville, setSlNashville] = useState(false);
   const [slHideYt, setSlHideYt] = useState(false);
   const [slOptionsOpen, setSlOptionsOpen] = useState(false);
+  const { tone, toggleTone } = useChartTone();
   const fontScale = useFontScale();
   const twoColState = useTwoCol();
   const [autoFitActive, setAutoFitActive] = useState(false);
 
-  const { setlist, entry, index, total, offline, retry, goTo, prev, next, exit, updateEntry, removeCurrentMissing, removeAllMissing, isModified, saveOnline, saveLocal } =
-    useSetlistPlayer({
-      setlistId,
-      isLocal: _isLocal,
-      initialSetlist,
-      initialIndex,
-      navigate,
-      onNavigate: () => {
-        setEditing(false);
-      },
-    });
+  const {
+    setlist,
+    entry,
+    index,
+    total,
+    offline,
+    retry,
+    goTo,
+    prev,
+    next,
+    exit,
+    updateEntry,
+    removeCurrentMissing,
+    removeAllMissing,
+    isModified,
+    saveOnline,
+    saveLocal,
+  } = useSetlistPlayer({
+    setlistId,
+    isLocal: _isLocal,
+    initialSetlist,
+    initialIndex,
+    navigate,
+    onNavigate: () => {
+      setEditing(false);
+    },
+  });
 
   const { user: sessionUser } = useAuth();
   const session = useSetlistSession({
@@ -216,10 +254,10 @@ export function SetlistPlayView({
 
   // Inline editor
   const openEditor = useCallback(() => {
-    if (!entry || setlist?.isLocal) return;
+    if (liveMode.active || !entry || setlist?.isLocal) return;
     setEditContent(entry.content_override || entry.content);
     setEditing(true);
-  }, [entry, setlist]);
+  }, [entry, setlist, liveMode.active]);
 
   const saveEditorToSetlist = async () => {
     if (!setlist || !entry) return;
@@ -255,8 +293,54 @@ export function SetlistPlayView({
     [index, pauseAutoScroll, goTo],
   );
 
+  const reveal = useRef<HTMLButtonElement>(null);
+  const speed = useRef<HTMLButtonElement>(null);
+  const leave = useRef<HTMLButtonElement>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const surface = confirmExit
+    ? 'exit'
+    : liveMode.controlsVisible
+      ? 'controls'
+      : autoScrollControlsVisible
+        ? 'speed'
+        : null;
+  const previousSurface = useRef(surface);
+  const dismiss = () => {
+    setConfirmExit(false);
+    liveMode.hideControls();
+    setAutoScrollControlsVisible(false);
+    setSlOptionsOpen(false);
+  };
+  useLayoutEffect(() => {
+    const previous = previousSurface.current;
+    previousSurface.current = surface;
+    const target = surface
+      ? containerRef.current?.querySelector<HTMLElement>(`[data-surface="${surface}"] button:not(:disabled)`)
+      : previous === 'exit'
+        ? leave.current
+        : previous === 'speed'
+          ? speed.current
+          : previous
+            ? reveal.current
+            : null;
+    target?.focus({ preventScroll: true });
+  }, [surface]);
+  const wasLive = useRef(false);
+  useLayoutEffect(() => {
+    if (liveMode.active) chartScrollRef.current?.focus({ preventScroll: true });
+    else if (wasLive.current && document.activeElement === document.body)
+      containerRef.current?.querySelector<HTMLElement>('.live-mode-button')?.focus({ preventScroll: true });
+    wasLive.current = liveMode.active;
+  }, [liveMode.active]);
+
   // Swipe
-  useSwipe({ onNext: next, onPrev: prev, enabled: !editing && !!setlist, containerRef });
+  useSwipe({
+    onNext: next,
+    onPrev: prev,
+    enabled: !editing && !!setlist && !surface,
+    containerRef:
+      liveMode.active && !entry?.is_missing && !entry?.is_private_placeholder ? chartScrollRef : containerRef,
+  });
 
   const liveNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressLiveNextClickRef = useRef(false);
@@ -267,18 +351,21 @@ export function SetlistPlayView({
     next();
   }, [autoScroll, next]);
 
-  const startLiveNextHold = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!holdToAdvance || event.pointerType === 'mouse') return;
-    if (liveNextTimerRef.current) clearTimeout(liveNextTimerRef.current);
-    suppressLiveNextClickRef.current = false;
-    setLiveNextHolding(true);
-    liveNextTimerRef.current = setTimeout(() => {
-      liveNextTimerRef.current = null;
-      suppressLiveNextClickRef.current = true;
-      setLiveNextHolding(false);
-      advanceLiveNext();
-    }, 450);
-  }, [advanceLiveNext, holdToAdvance]);
+  const startLiveNextHold = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!holdToAdvance || event.pointerType === 'mouse') return;
+      if (liveNextTimerRef.current) clearTimeout(liveNextTimerRef.current);
+      suppressLiveNextClickRef.current = false;
+      setLiveNextHolding(true);
+      liveNextTimerRef.current = setTimeout(() => {
+        liveNextTimerRef.current = null;
+        suppressLiveNextClickRef.current = true;
+        setLiveNextHolding(false);
+        advanceLiveNext();
+      }, 450);
+    },
+    [advanceLiveNext, holdToAdvance],
+  );
 
   const cancelLiveNextHold = useCallback(() => {
     if (liveNextTimerRef.current) {
@@ -333,22 +420,29 @@ export function SetlistPlayView({
       E: () => openEditor(),
       Escape: () => {
         if (editing) setEditing(false);
+        else if (liveMode.active) setConfirmExit(true);
         else exit();
       },
     }),
     [prev, next, transpose, entry, toggleEntryNum, openEditor, editing, exit, liveMode.active, autoScroll],
   );
 
-  useKeyboardShortcuts(shortcuts, !!setlist);
+  useKeyboardShortcuts(
+    surface === 'speed' ? { ' ': shortcuts[' '] } : shortcuts,
+    !!setlist && (!surface || surface === 'speed'),
+  );
 
   useEffect(() => {
     pauseAutoScroll();
     if (chartScrollRef.current) chartScrollRef.current.scrollTop = 0;
   }, [index, pauseAutoScroll]);
 
-  useEffect(() => () => {
-    if (liveNextTimerRef.current) clearTimeout(liveNextTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (liveNextTimerRef.current) clearTimeout(liveNextTimerRef.current);
+    },
+    [],
+  );
 
   const resetFont = () => {
     fontScale.resetFontSize();
@@ -399,11 +493,61 @@ export function SetlistPlayView({
 
   // hideYt resolved in effectivePrefs above
   const nextEntry = setlist.entries[index + 1] || null;
-  const nextSectionName = nextEntry?.section_name && nextEntry.section_id !== entry.section_id ? nextEntry.section_name : null;
+  const nextSectionName =
+    nextEntry?.section_name && nextEntry.section_id !== entry.section_id ? nextEntry.section_name : null;
 
+  const notes =
+    entry.song_notes || entry.transition_notes || (!liveMode.active && nextEntry) ? (
+      <aside className={`setlist-live-notes${liveMode.active ? ' live' : ''}`} aria-label="Song preparation notes">
+        {!liveMode.active && nextEntry && (
+          <div>
+            <strong>Up next</strong>
+            <span>
+              {nextEntry.title}
+              {nextSectionName ? ` · ${nextSectionName}` : ''}
+            </span>
+          </div>
+        )}
+        {entry.song_notes && (
+          <div>
+            <strong>Song</strong>
+            <span>{entry.song_notes}</span>
+          </div>
+        )}
+        {entry.transition_notes && (
+          <div>
+            <strong>Next</strong>
+            <span>{entry.transition_notes}</span>
+          </div>
+        )}
+      </aside>
+    ) : null;
   return (
     <div
       ref={containerRef}
+      data-tone={liveMode.active ? tone : undefined}
+      onKeyDown={(event) => {
+        if (!liveMode.active) return;
+        if (surface && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          dismiss();
+          return;
+        }
+        if (confirmExit && event.key === 'Tab') {
+          event.preventDefault();
+          const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-surface="exit"] button');
+          buttons[document.activeElement === buttons[0] ? 1 : 0]?.focus();
+        }
+        if (
+          surface ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          (event.key === ' ' && (event.target as HTMLElement).closest('button, a, input, select, textarea'))
+        )
+          event.stopPropagation();
+      }}
       data-testid="setlist-play-container"
       className={`setlist-play-container studio-play${liveMode.active ? ' live-mode' : ''}${liveMode.controlsVisible ? ' live-controls-visible' : ''}${highContrast ? ' high-contrast' : ''}`}
       style={{
@@ -483,157 +627,212 @@ export function SetlistPlayView({
       {(offline || setlist.isStale) && (
         <div className="setlist-stale-banner" role="status">
           <span>{offline ? 'Offline' : 'Stale data'} — showing the last loaded version.</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={retry} disabled={offline}>Retry</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={retry} disabled={offline}>
+            Retry
+          </button>
         </div>
       )}
 
-      {(!liveMode.active || liveMode.controlsVisible) && setlist && (
-        <SongQueue entries={setlist.entries} currentIndex={index} onSelect={selectSong} />
-      )}
-
+      {!liveMode.active && <SongQueue entries={setlist.entries} currentIndex={index} onSelect={selectSong} />}
       {liveMode.active && (
-        <div className="live-mode-topbar">
+        <header className="stage-head">
+          {keyDisplay && (
+            <strong className="stage-key" aria-label={`Key ${keyDisplay}`}>
+              {keyDisplay}
+            </strong>
+          )}
+          <div className="stage-cue" aria-live="polite">
+            <strong title={entry.title}>{entry.title}</strong>
+            <div>
+              <span
+                role="progressbar"
+                aria-label="Setlist progress"
+                aria-valuemin={1}
+                aria-valuemax={total}
+                aria-valuenow={index + 1}
+                aria-valuetext={`Song ${index + 1} of ${total}: ${entry.title}`}
+              >
+                {index + 1} / {total}
+              </span>
+              {session.mode !== 'solo' && (
+                <b>
+                  {session.mode === 'lead'
+                    ? ' · Leading'
+                    : session.leaderPresent
+                      ? ` · Following ${session.remote?.host ?? ''}`
+                      : ' · Waiting for leader'}
+                </b>
+              )}
+              {entry.bpm ? ` · ${entry.bpm} bpm` : ''}
+              {entry.section_name ? ` · ${entry.section_name}` : ''}
+              {nextEntry && (
+                <>
+                  {' '}
+                  · Up next: {nextEntry.title}
+                  {nextSectionName ? ` · ${nextSectionName}` : ''}
+                </>
+              )}
+            </div>
+          </div>
           <button
-            className={`live-mode-reveal${liveMode.controlsVisible ? ' open' : ''}`}
+            ref={reveal}
             type="button"
-            onClick={liveMode.controlsVisible ? liveMode.hideControls : liveMode.showControls}
             aria-expanded={liveMode.controlsVisible}
             aria-label={liveMode.controlsVisible ? 'Hide chart controls' : 'Show chart controls'}
+            onClick={() => {
+              dismiss();
+              if (!liveMode.controlsVisible) liveMode.showControls();
+            }}
           >
-            <span className="live-mode-reveal-icon" aria-hidden="true">
-              {liveMode.controlsVisible ? '⌃' : '⌄'}
-            </span>
-            <span>{liveMode.controlsVisible ? 'Hide' : 'Controls'}</span>
+            Controls
           </button>
-          <div className="live-mode-song-info">
-            <strong>{entry.title}</strong>
-            {entry.section_name && <span className="live-mode-section">{entry.section_name}</span>}
-            <span>
-              {index + 1} / {total}
-              {keyDisplay ? ` · Key ${keyDisplay}` : ''}
-              {entry.bpm ? ` · ${entry.bpm} bpm` : ''}
-            </span>
-          </div>
-          <div className="live-mode-capabilities" role="status" aria-label="Live Mode capabilities">
-            {!liveMode.fullscreenSupported && <span title="Fullscreen is unavailable">Fullscreen unavailable</span>}
-            {!liveMode.wakeLockSupported && <span title="Screen wake lock is unavailable">Wake lock unavailable</span>}
-          </div>
-          <button
-            type="button"
-            className="live-mode-fullscreen"
-            onClick={() => void liveMode.toggleFullscreen()}
-            aria-label={liveMode.fullscreenActive ? 'Exit fullscreen' : 'Enter fullscreen'}
-          >
-            {liveMode.fullscreenActive ? '⛶ Exit' : '⛶ Fullscreen'}
-          </button>
-        </div>
+        </header>
       )}
-
-      {liveMode.active && (
+      {(!liveMode.active || liveMode.controlsVisible) && (
         <div
-          className="live-mode-set-progress"
-          role="progressbar"
-          aria-label="Setlist progress"
-          aria-valuemin={1}
-          aria-valuemax={total}
-          aria-valuenow={index + 1}
-          aria-valuetext={`Song ${index + 1} of ${total}: ${entry.title}`}
+          className={liveMode.active ? 'stage-panel' : 'stage-inline'}
+          data-surface={liveMode.active ? 'controls' : undefined}
+          role={liveMode.active ? 'region' : undefined}
+          aria-label={liveMode.active ? 'Performance controls' : undefined}
         >
-          <span style={{ width: `${((index + 1) / total) * 100}%` }} />
+          {liveMode.active && (
+            <div className="stage-row">
+              <strong>Chart controls</strong>
+              <button type="button" onClick={dismiss}>
+                Done
+              </button>
+            </div>
+          )}
+          <div className="setlist-play-controls">
+            <Toolbar
+              currentKey={keyDisplay}
+              nashville={!!effNum}
+              nashvilleDisabled={!songHasKey(content, entry.transpose)}
+              onNashvilleChange={toggleEntryNum}
+              twoCol={!!effTwoCol}
+              onTwoColToggle={toggleEntryTwoCol}
+              fontSize={effFont || 0}
+              onFontChange={changeEntryFont}
+              onReset={() => {
+                if (entry) {
+                  updateEntry({ _font: null, _twoCol: null });
+                }
+                setAutoFitActive(false);
+              }}
+              onPickKey={pickKey}
+              keyShortcutLabel={keyShortcut?.label}
+              onKeyShortcut={keyShortcut ? () => updateEntry({ transpose: keyShortcut.transpose }) : undefined}
+              onAutoFit={doFit}
+              autoFitActive={autoFitActive}
+              onSaveOnline={isOwner ? () => saveOnline(false) : undefined}
+              onSaveLocal={() => saveLocal(false)}
+              onExportPdf={handleExportAllPdf}
+              onToggleSettings={() => setSlOptionsOpen((v) => !v)}
+              settingsActive={slOptionsOpen}
+              isModified={isModified}
+              renderKey={index}
+              overrides={{
+                num: entry._num != null,
+                twoCol: entry._twoCol != null,
+                font: entry._font != null,
+              }}
+            />
+          </div>
+
+          {slOptionsOpen && (!liveMode.active || liveMode.controlsVisible) && (
+            <SettingsPanel
+              chartTone={tone}
+              onChartToneChange={(value) => {
+                if (tone !== value) toggleTone();
+              }}
+              nashville={slNashville}
+              onNashvilleChange={setSlNashville}
+              hideYt={slHideYt}
+              onHideYtChange={setSlHideYt}
+              twoCol={twoColState.twoCol}
+              onTwoColChange={twoColState.setTwoColTo}
+              fontSize={fontScale.fontSize}
+              onFontChange={fontScale.changeFontSize}
+              onFontReset={resetFont}
+              lineSpacing={lineSpacing}
+              onLineSpacingChange={changeLineSpacing}
+              highContrast={highContrast}
+              onHighContrastChange={changeHighContrast}
+              holdToAdvance={holdToAdvance}
+              onHoldToAdvanceChange={changeHoldToAdvance}
+            />
+          )}
+
+          {liveMode.active && (
+            <>
+              <div className="stage-row">
+                <button
+                  type="button"
+                  disabled={!liveMode.fullscreenSupported && !liveMode.fullscreenActive}
+                  onClick={() => void liveMode.toggleFullscreen()}
+                >
+                  {liveMode.fullscreenActive
+                    ? 'Exit fullscreen'
+                    : liveMode.fullscreenSupported
+                      ? 'Enter fullscreen'
+                      : 'Fullscreen unavailable'}
+                </button>
+                <span role="status">
+                  {liveMode.wakeLockActive
+                    ? 'Screen awake'
+                    : liveMode.wakeLockSupported
+                      ? 'Wake lock inactive'
+                      : 'Wake lock unavailable'}
+                </span>
+              </div>
+              <SessionControl
+                mode={session.mode}
+                onModeChange={session.setMode}
+                canLead={session.canLead}
+                canFollow={session.canFollow}
+                leaderPresent={session.leaderPresent}
+                host={session.remote?.host}
+                error={session.error}
+              />
+              {notes}
+              <SongQueue
+                entries={setlist.entries}
+                currentIndex={index}
+                onSelect={(i) => {
+                  selectSong(i);
+                  dismiss();
+                }}
+              />
+            </>
+          )}
         </div>
       )}
-
-      <div className="setlist-play-controls">
-        <Toolbar
-          currentKey={keyDisplay}
-          nashville={!!effNum}
-          nashvilleDisabled={!songHasKey(content, entry.transpose)}
-          onNashvilleChange={toggleEntryNum}
-          twoCol={!!effTwoCol}
-          onTwoColToggle={toggleEntryTwoCol}
-          fontSize={effFont || 0}
-          onFontChange={changeEntryFont}
-          onReset={() => {
-            if (entry) {
-              updateEntry({ _font: null, _twoCol: null });
-            }
-            setAutoFitActive(false);
-          }}
-          onPickKey={pickKey}
-          keyShortcutLabel={keyShortcut?.label}
-          onKeyShortcut={keyShortcut ? () => updateEntry({ transpose: keyShortcut.transpose }) : undefined}
-          onAutoFit={doFit}
-          autoFitActive={autoFitActive}
-          onSaveOnline={isOwner ? () => saveOnline(false) : undefined}
-          onSaveLocal={() => saveLocal(false)}
-          onExportPdf={handleExportAllPdf}
-          onToggleSettings={() => setSlOptionsOpen((v) => !v)}
-          settingsActive={slOptionsOpen}
-          isModified={isModified}
-          renderKey={index}
-          overrides={{
-            num: entry._num != null,
-            twoCol: entry._twoCol != null,
-            font: entry._font != null,
-          }}
-        />
-      </div>
-
-      {slOptionsOpen && (!liveMode.active || liveMode.controlsVisible) && (
-        <SettingsPanel
-          nashville={slNashville}
-          onNashvilleChange={setSlNashville}
-          hideYt={slHideYt}
-          onHideYtChange={setSlHideYt}
-          twoCol={twoColState.twoCol}
-          onTwoColChange={twoColState.setTwoColTo}
-          fontSize={fontScale.fontSize}
-          onFontChange={fontScale.changeFontSize}
-          onFontReset={resetFont}
-          lineSpacing={lineSpacing}
-          onLineSpacingChange={changeLineSpacing}
-          highContrast={highContrast}
-          onHighContrastChange={changeHighContrast}
-          holdToAdvance={holdToAdvance}
-          onHoldToAdvanceChange={changeHoldToAdvance}
-        />
-      )}
-
-      {liveMode.active && (
-        <div className="live-mode-context" role="status" aria-live="polite">
-          <span className="live-mode-context-current">{entry.title}</span>
-          <span className="live-mode-context-position">{index + 1} of {total}</span>
-          {session.mode !== 'solo' && (
-            <span className="live-mode-context-sync">
-              {session.mode === 'lead' ? 'Leading' : session.leaderPresent ? `Following ${session.remote?.host ?? ''}` : 'Waiting for leader'}
-            </span>
-          )}
-          {nextEntry && <span className="live-mode-context-next">Up next: {nextEntry.title}{nextSectionName ? ` · ${nextSectionName}` : ''}</span>}
+      {confirmExit && (
+        <div className="stage-shield" onClick={dismiss}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Exit Live Mode?"
+            data-surface="exit"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <strong>Exit Live Mode?</strong>
+            <button type="button" onClick={dismiss}>
+              Stay in Live Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                dismiss();
+                void liveMode.stop();
+              }}
+            >
+              Leave performance
+            </button>
+          </div>
         </div>
       )}
-
-      {(entry.song_notes || entry.transition_notes || nextEntry || nextSectionName) && (
-        <aside className={`setlist-live-notes${liveMode.active ? ' live' : ''}`} aria-label="Song preparation notes">
-          {nextEntry && (
-            <div>
-              <strong>Up next</strong>
-              <span>{nextEntry.title}{nextSectionName ? ` · ${nextSectionName}` : ''}</span>
-            </div>
-          )}
-          {entry.song_notes && (
-            <div>
-              <strong>Song</strong>
-              <span>{entry.song_notes}</span>
-            </div>
-          )}
-          {entry.transition_notes && (
-            <div>
-              <strong>Next</strong>
-              <span>{entry.transition_notes}</span>
-            </div>
-          )}
-        </aside>
-      )}
+      {notes}
 
       {liveMode.active && !editing && !entry.is_missing && !entry.is_private_placeholder && (
         <LiveSectionTracker
@@ -677,22 +876,43 @@ export function SetlistPlayView({
             <div className="empty setlist-missing-song" role="alert" style={{ marginTop: 40 }}>
               <div className="empty-icon">⚠</div>
               <div className="empty-text">{entry.title} is unavailable</div>
-              <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>{entry.load_error || 'This song was deleted or cannot be loaded.'}</div>
-              <button className="btn btn-sm" type="button" onClick={() => window.location.reload()}>Retry loading</button>
+              <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>
+                {entry.load_error || 'This song was deleted or cannot be loaded.'}
+              </div>
+              <button className="btn btn-sm" type="button" onClick={() => window.location.reload()}>
+                Retry loading
+              </button>
               {setlist?.isLocal || setlist?.user_id === user?.id ? (
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
-                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => void removeCurrentMissing()}>Remove this song</button>
-                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => void removeAllMissing()}>Remove all unavailable</button>
+                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => void removeCurrentMissing()}>
+                    Remove this song
+                  </button>
+                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => void removeAllMissing()}>
+                    Remove all unavailable
+                  </button>
                 </div>
               ) : null}
             </div>
           ) : (
             <div
               ref={chartScrollRef}
+              tabIndex={liveMode.active ? 0 : undefined}
+              role={liveMode.active ? 'region' : undefined}
+              aria-label={liveMode.active ? 'Performance chart' : undefined}
+              onPointerDown={() => {
+                if (surface) dismiss();
+              }}
               className={`live-mode-chart-viewport${liveMode.active ? ' active' : ''}`}
               data-testid="live-mode-chart-viewport"
             >
-              <ChordSheet html={renderedHtml} twoCol={!!effTwoCol} fontSize={effFont || 0} lineSpacing={lineSpacing} autoFit={autoFitActive} />
+              <ChordSheet
+                tone={liveMode.active ? tone : undefined}
+                html={renderedHtml}
+                twoCol={!!effTwoCol}
+                fontSize={effFont || 0}
+                lineSpacing={lineSpacing}
+                autoFit={autoFitActive}
+              />
             </div>
           )}
         </>
@@ -701,7 +921,12 @@ export function SetlistPlayView({
       {liveMode.active && (
         <nav className="live-mode-navigation" aria-label="Live song navigation">
           {autoScrollControlsVisible && (
-            <div className="live-mode-scroll-dock" role="toolbar" aria-label="Auto-scroll controls">
+            <div
+              data-surface="speed"
+              className="live-mode-scroll-dock"
+              role="toolbar"
+              aria-label="Auto-scroll controls"
+            >
               <div className="live-mode-scroll-popover">
                 <div className="live-mode-scroll-popover-head">
                   <strong>Auto-scroll</strong>
@@ -711,7 +936,9 @@ export function SetlistPlayView({
                     className="live-mode-scroll-close"
                     aria-label="Close auto-scroll controls"
                     onClick={() => setAutoScrollControlsVisible(false)}
-                  >×</button>
+                  >
+                    ×
+                  </button>
                 </div>
                 <div className="live-mode-scroll-popover-controls">
                   <button
@@ -778,12 +1005,16 @@ export function SetlistPlayView({
           <button
             type="button"
             className={`live-mode-nav-scroll${autoScroll.running ? ' active' : ''}`}
-            onClick={() => setAutoScrollControlsVisible((visible) => !visible)}
+            ref={speed}
+            onClick={() => {
+              dismiss();
+              if (!autoScrollControlsVisible) setAutoScrollControlsVisible(true);
+            }}
             aria-expanded={autoScrollControlsVisible}
             aria-label={autoScrollControlsVisible ? 'Hide auto-scroll controls' : 'Show auto-scroll controls'}
           >
             <span aria-hidden="true">{autoScroll.running ? 'Ⅱ' : '↕'}</span>
-            <small>{autoScroll.running ? 'Pause' : 'Scroll'}</small>
+            <small>{autoScroll.running ? 'Speed' : 'Scroll'}</small>
           </button>
           <button
             type="button"
@@ -791,21 +1022,31 @@ export function SetlistPlayView({
             onPointerUp={cancelLiveNextHold}
             onPointerCancel={cancelLiveNextHold}
             onPointerLeave={cancelLiveNextHold}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') suppressLiveNextClickRef.current = false;
+            }}
             onClick={handleLiveNextClick}
             disabled={index === total - 1}
             aria-label={liveNextHolding ? 'Hold to advance to next song' : 'Next song'}
           >
             <span aria-hidden="true">›</span>
-            <small>Next</small>
+            <small>
+              {holdToAdvance && !liveNextHolding && <span className="stage-hold">Hold </span>}
+              {liveNextHolding ? 'Hold…' : 'Next'}
+            </small>
           </button>
           <button
             type="button"
             className="live-mode-exit"
-            onClick={() => void liveMode.stop()}
+            ref={leave}
+            onClick={() => {
+              dismiss();
+              setConfirmExit(true);
+            }}
             aria-label="Exit Live Mode"
           >
             <span aria-hidden="true">×</span>
-            <small>Exit</small>
+            <small>Exit Live</small>
           </button>
         </nav>
       )}

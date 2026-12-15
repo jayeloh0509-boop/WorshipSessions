@@ -79,14 +79,23 @@ describe('useLiveMode', () => {
     const addEventListener = vi.fn();
     const handle = { release, addEventListener };
     let resolveRequest: ((resolvedHandle: typeof handle) => void) | undefined;
-    const request = vi.fn(() => new Promise<typeof handle>((resolve) => { resolveRequest = resolve; }));
+    const request = vi.fn(
+      () =>
+        new Promise<typeof handle>((resolve) => {
+          resolveRequest = resolve;
+        }),
+    );
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
-    const { result } = renderHook(() => useLiveMode(createRef<HTMLElement>()));
+    const target = document.createElement('div');
+    target.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useLiveMode({ current: target }));
 
     const startPromise = result.current.start();
+    expect(target.requestFullscreen).toHaveBeenCalledOnce();
     await act(async () => result.current.stop());
     await act(async () => resolveRequest?.(handle));
     await startPromise;
+    expect(target.requestFullscreen).toHaveBeenCalledOnce();
 
     expect(request).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
