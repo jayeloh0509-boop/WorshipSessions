@@ -1,3 +1,5 @@
+import '../styles/signature-system.css';
+import '../styles/signature-utilities.css';
 import type { ReactNode } from 'react';
 import { useToast } from '../context/ToastContext';
 import { copyText } from '../lib/clipboard';
@@ -12,7 +14,7 @@ interface ToolShellProps {
 // Shared frame for every tool page: back link, heading, intro, content card(s).
 export function ToolShell({ navigate, title, subtitle, children }: ToolShellProps) {
   return (
-    <div className="tools-page tool-subpage studio-page studio-tools">
+    <div className="tools-page tool-subpage studio-page studio-tools sig-utilities">
       <button className="btn btn-ghost btn-sm tool-back" onClick={() => navigate('tools')}>
         &#8592; Back to Tools
       </button>

@@ -1,0 +1,302 @@
+/* D2 workspace utilities. No player, reader or global control overrides. */
+.sig-utilities.studio-page {
+  --surface: var(--sig-panel);
+  --surface2: var(--sig-field);
+  --text: var(--sig-ink);
+  --muted: var(--sig-muted);
+  --border: var(--sig-line);
+  --accent: var(--sig-accent);
+  --chord: var(--sig-accent);
+  color: var(--sig-ink);
+  font-family: var(--sig-font-sans);
+  max-width: 1154px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.studio-page.sig-utilities .studio-page-heading {
+  padding: clamp(18px, 3vw, 32px);
+  margin-bottom: 24px;
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-panel);
+  background:
+    radial-gradient(ellipse at 90% -65%, color-mix(in srgb, var(--sig-accent) 29%, transparent), transparent 72%),
+    linear-gradient(
+      157deg,
+      transparent 67%,
+      color-mix(in srgb, var(--sig-accent) 17%, transparent) 67.3%,
+      transparent 68%
+    ),
+    var(--sig-desk);
+  box-shadow: var(--sig-sheen);
+}
+.studio-page.sig-utilities .studio-page-heading .studio-eyebrow {
+  text-transform: uppercase;
+  color: var(--sig-accent);
+  letter-spacing: 0.16em;
+  font: 700 11px/1.4 var(--sig-font-sans);
+  margin: 0 0 8px;
+}
+.studio-page.sig-utilities .studio-page-heading h1 {
+  font: 400 clamp(36px, 5vw, 62px)/1.04 var(--sig-font-display);
+  letter-spacing: -0.045em;
+  text-align: left;
+  color: var(--sig-ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.studio-page.sig-utilities .studio-page-heading p:last-child {
+  color: var(--sig-muted);
+  margin: 9px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  max-width: 65ch;
+}
+.studio-page.sig-utilities .tool-launch-heading {
+  font: 600 16px/1.4 var(--sig-font-sans);
+  letter-spacing: normal;
+  color: var(--sig-ink);
+  text-transform: none;
+  margin: 24px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.studio-page.sig-utilities .tool-launch-heading::after {
+  content: '';
+  height: 1px;
+  background: var(--sig-line);
+  flex: 1;
+}
+.studio-page.sig-utilities .tool-launch-grid {
+  overflow: visible;
+  border: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.studio-page.sig-utilities .tool-launch-card {
+  position: relative;
+  border: 1px solid var(--sig-line);
+  padding: 20px;
+  gap: 10px;
+  background: var(--sig-panel);
+  border-radius: var(--sig-radius-panel);
+  transition:
+    background-color var(--sig-duration),
+    border-color var(--sig-duration);
+}
+.studio-page.sig-utilities .tool-launch-title {
+  color: var(--sig-ink);
+  font: 600 18px/1.25 var(--sig-font-sans);
+  letter-spacing: -0.025em;
+}
+.studio-page.sig-utilities .tool-launch-desc {
+  font-size: 14px;
+  color: var(--sig-muted);
+}
+.studio-page.sig-utilities .sig-tool-cue {
+  color: var(--sig-accent);
+  font: 400 23px/1.2 var(--sig-font-display);
+  margin-bottom: 6px;
+}
+.studio-page.sig-utilities .tool-launch-cta {
+  position: absolute;
+  top: 15px;
+  right: 18px;
+  padding: 0;
+  font-size: 22px;
+  color: var(--sig-accent);
+}
+.studio-page.sig-utilities .tool-launch-card:hover {
+  background: var(--sig-hover);
+  border-color: var(--sig-accent);
+}
+.sig-utilities.tool-subpage {
+  max-width: 890px;
+}
+.sig-utilities.tool-subpage .tool-back {
+  margin-bottom: 10px;
+}
+.sig-utilities.tool-subpage .tool-card,
+.studio-page.sig-utilities .settings-section,
+.studio-page.sig-utilities .about-section {
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: clamp(16px, 2.25vw, 26px);
+  border-radius: var(--sig-radius-panel);
+  background: var(--sig-panel);
+  border: 1px solid var(--sig-line);
+  box-shadow: var(--sig-sheen);
+}
+.studio-page.sig-utilities .tool-result {
+  background: var(--sig-desk);
+  border-radius: var(--sig-radius-row);
+}
+.studio-page.sig-utilities :is(.tool-output, .tool-textarea, .tool-degree-cell, .diatonic-card) {
+  background: var(--sig-field);
+  border-color: var(--sig-line);
+}
+.studio-page.sig-utilities .tool-output {
+  white-space: pre;
+  overflow: auto;
+  max-width: 100%;
+}
+.studio-page.sig-utilities .tool-result-head,
+.studio-page.sig-utilities .tool-seg {
+  flex-wrap: wrap;
+}
+.studio-page.sig-utilities :is(button, select, input) {
+  min-height: 44px;
+}
+.studio-page.sig-utilities .capo-fret {
+  min-width: 50px;
+}
+.studio-page.sig-utilities .capo-fret-marker,
+.studio-page.sig-utilities .tool-stepper button {
+  min-width: 44px;
+}
+.sig-utilities
+  :is(.btn:not(.btn-ghost), .tool-seg-btn.active, .capo-fret.selected .capo-fret-marker, .tool-chip.active) {
+  background: var(--sig-accent);
+  color: var(--sig-accent-ink);
+}
+.studio-page.sig-utilities :is(.btn-ghost, .tool-seg-btn:not(.active)) {
+  color: var(--sig-ink);
+}
+.studio-page.sig-utilities :is(input, select, textarea) {
+  font-size: 16px;
+  max-width: 100%;
+  color: var(--sig-ink);
+  border: 1px solid var(--sig-line);
+  background: var(--sig-field);
+  border-radius: var(--sig-radius-control);
+}
+.studio-page.sig-utilities :is(input, textarea)::placeholder {
+  color: var(--sig-muted);
+  opacity: 1;
+}
+.studio-page.sig-utilities .settings-grid {
+  display: grid;
+  columns: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.studio-page.sig-utilities .settings-grid :is(h2, h3) {
+  font: 400 27px/1.2 var(--sig-font-display);
+  color: var(--sig-ink);
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+.studio-page.sig-utilities .settings-grid :is(p, .sig-prefs-list) {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sig-muted);
+  margin: 6px 0 12px;
+}
+.studio-page.sig-utilities .settings-grid .field {
+  margin: 14px 0;
+}
+.studio-page.sig-utilities .settings-grid label {
+  font-size: 14px;
+  color: var(--sig-ink);
+}
+.studio-page.sig-utilities .settings-grid input {
+  padding: 10px 12px;
+  width: 100%;
+}
+.studio-page.sig-utilities .sig-prefs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.studio-page.sig-utilities .sig-prefs-list button {
+  border-radius: 30px;
+}
+.studio-page.sig-utilities .sig-language-results button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  color: var(--sig-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--sig-line);
+  padding: 8px;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.studio-page.sig-utilities .sig-language-results button:hover {
+  background: var(--sig-hover);
+}
+.studio-page.sig-utilities .sig-language-results button span,
+.studio-page.sig-utilities .about-section code {
+  color: var(--sig-accent);
+}
+.studio-page.sig-utilities .settings-grid [role='status'] {
+  color: var(--sig-success);
+  margin-top: 8px;
+}
+.studio-page.sig-utilities .about-section [role='alert'] {
+  color: var(--sig-danger);
+}
+.studio-page.sig-utilities :is(button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--sig-accent);
+  outline-offset: 2px;
+}
+.studio-page.sig-utilities .settings-section {
+  display: block;
+}
+.studio-page.sig-utilities .tool-launch-card:last-child {
+  border: 1px solid var(--sig-line);
+}
+.studio-page.sig-utilities .tool-launch-card:last-child:hover {
+  border-color: var(--sig-accent);
+}
+@container (max-width: 460px) {
+  .studio-page.sig-utilities .capo-option {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .studio-page.sig-utilities .capo-tier {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+}
+@container (max-width: 730px) {
+  .studio-page.sig-utilities .tool-launch-grid,
+  .studio-page.sig-utilities .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .studio-page.sig-utilities .tool-launch-card {
+    padding: 14px 40px 14px 16px;
+    gap: 5px;
+  }
+  .studio-page.sig-utilities .sig-tool-cue {
+    font-size: 17px;
+    margin: 0;
+  }
+  .studio-page.sig-utilities .tool-launch-title {
+    font-size: 17px;
+  }
+  .studio-page.sig-utilities .tool-launch-cta {
+    right: 12px;
+  }
+  .studio-page.sig-utilities .studio-page-heading {
+    margin-bottom: 16px;
+  }
+  .studio-page.sig-utilities .tool-fields > * {
+    flex: 1 1 155px;
+    min-width: min(155px, 100%);
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-page.sig-utilities :is(button, .tool-launch-card, .sig-button) {
+    transition: none;
+    transform: none;
+  }
+}
