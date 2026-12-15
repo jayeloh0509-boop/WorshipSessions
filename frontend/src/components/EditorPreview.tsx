@@ -43,9 +43,11 @@ export function EditorPreview({ content, debounceMs = 300, forceRender, outputId
     }
   }, [forceRender]);
 
+  const nashvilleDisabled = !songHasKey(debouncedContent, transpose);
+  const showNumbers = nashville && !nashvilleDisabled;
   const html = useMemo(
-    () => renderChordPro(debouncedContent, transpose, nashville),
-    [debouncedContent, transpose, nashville],
+    () => renderChordPro(debouncedContent, transpose, showNumbers),
+    [debouncedContent, transpose, showNumbers],
   );
 
   // Derive current key from {key:} directive
@@ -54,7 +56,9 @@ export function EditorPreview({ content, debounceMs = 300, forceRender, outputId
     return m ? normalizeKey(m[1].trim()) : '';
   }, [debouncedContent]);
 
-  const nashvilleDisabled = !songHasKey(debouncedContent, transpose);
+  useEffect(() => {
+    if (studio && nashvilleDisabled) setNashville(false);
+  }, [studio, nashvilleDisabled]);
   const previewKey = useMemo(() => currentKey && transpose ? getSongKey(debouncedContent, transpose) || currentKey : currentKey, [currentKey, debouncedContent, transpose]);
 
   // KeyPicker.onPickKey receives a key string — compute semitone delta from current key
@@ -81,12 +85,12 @@ export function EditorPreview({ content, debounceMs = 300, forceRender, outputId
           </button>
         )}
         <button
-          className={`btn btn-ghost btn-sm${nashville ? ' active' : ''}`}
+          className={`btn btn-ghost btn-sm${showNumbers ? ' active' : ''}`}
           onClick={() => setNashville(!nashville)}
           disabled={nashvilleDisabled}
           title="Nashville numbers"
           aria-label="Nashville numbers"
-          aria-pressed={nashville}
+          aria-pressed={showNumbers}
         >
           {studio ? '# Numbers' : '#'}
         </button>

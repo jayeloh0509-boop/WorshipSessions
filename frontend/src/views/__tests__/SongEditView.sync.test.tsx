@@ -130,6 +130,58 @@ describe('SongEditView two-way sync', () => {
     return screen.getByTestId('editor') as HTMLTextAreaElement;
   }
 
+  const original = '{title: QA}\n{key: G}\n{x_language: en}\n[verse]\n[G]Original lyric';
+  const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  async function existing(owner = 1) {
+    let attempts = 0;
+    mockApiCall.mockImplementation(async (method: string, path: string) => {
+      if (method === 'PUT' && !attempts++) throw new Error('retry');
+      if (path === '/api/songs/7') return { id: 7, user_id: owner, content: original, visibility: 'public' };
+      return { id: 8, languages: [] };
+    });
+    await act(async () => { render(<SongEditView songId={7} navigate={navigate} />); });
+  }
+  const versions = () => mockApiCall.mock.calls.filter(([m,p]) => m === 'POST' && p === '/api/songs/7/version');
+
+  it.each([[/^Import from image/i, /complete chart import/i], [/Search song library/i, /Import library song/i]])('compares %s before replacing a new draft', async (open, finish) => {
+    await renderEditor();
+    fireEvent.change(getEditor(), { target: { value: original } });
+    click(open); click(finish);
+    expect(getEditor().value).toBe(original);
+    click(/Discard import/i);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(getEditor().value).toBe(original);
+  });
+
+  it('Keep original restores an applied proposal', async () => {
+    await renderEditor();
+    fireEvent.change(getEditor(), { target: { value: original } });
+    click(/^Review$/); click(/Propose normalization/); click(/Apply to draft/);
+    expect(getEditor().value).not.toBe(original);
+    click(/Keep original/);
+    expect(getEditor().value).toBe(original);
+  });
+
+  it.each([true,false])('replacement backups follow acceptance and survive retry: %s', async apply => {
+    await existing();
+    click(/replace from image/i); click(/complete chart import/i);
+    click(apply ? /apply import to draft/i : /discard import/i);
+    fireEvent.change(getEditor(), {target:{value: getEditor().value + ' revised'}});
+    await act(async () => { click(/^songEdit.save$/); });
+    expect(screen.getByText(/Save failed/)).toBeInTheDocument();
+    await act(async () => { click(/^songEdit.save$/); });
+    expect(mockApiCall.mock.calls.filter(([m])=>m==='PUT')).toHaveLength(2);
+    expect(versions()).toHaveLength(apply ? 1 : 0);
+  });
+
+  it('offers non-owner version save and routes Ctrl+S without PUT', async () => {
+    await existing(2);
+    expect(document.querySelector('.studio-save-button')).toHaveTextContent(/Version/);
+    await act(async () => { fireEvent.keyDown(getEditor(), {key:'s',ctrlKey:true}); });
+    expect(versions()).toHaveLength(1);
+    expect(mockApiCall.mock.calls.some(([m])=>m==='PUT')).toBe(false);
+  });
+
   it('separates song details from the chart editor without changing save behaviour', async () => {
     await renderEditor();
     const details = screen.getByRole('region', { name: 'Song details' });

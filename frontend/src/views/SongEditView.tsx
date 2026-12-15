@@ -46,7 +46,8 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
   const [reviewOpen, setReviewOpen] = useState(false);
   const [normalizationOpen, setNormalizationOpen] = useState(false);
   const [normalizationSnapshot, setNormalizationSnapshot] = useState<string | null>(null);
-  const [importPreview, setImportPreview] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<{ content: string; download: boolean } | null>(null);
+  const backupFor = useRef<number | null>(null);
   const editor = useSongEditor();
   const { state, setInitialContent, handleContentChange, handleFieldChange, handleTagsChange, handleLanguageChange } =
     editor;
@@ -81,7 +82,12 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const update = () => root.current?.style.setProperty('--studio-viewport', `${Math.round(viewport.height)}px`);
+    const update = () => {
+      const desk = root.current;
+      if (!desk) return;
+      desk.style.setProperty('--studio-viewport', `${Math.round(viewport.height)}px`);
+      desk.toggleAttribute('data-short-viewport', viewport.height < 560);
+    };
     update();
     viewport.addEventListener('resize', update);
     return () => viewport.removeEventListener('resize', update);
@@ -130,6 +136,33 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
     }
   }, [apiCall, user]);
 
+  const applyImport = (content: string, download: boolean) => {
+    if (download && !songId) setVisibility('private');
+    setReplacementPending(download && !!songId);
+    setInitialContent(content);
+    setImportPreview(null);
+  };
+  const stageImport = (content: string, download = false) => {
+    setNormalizationOpen(false);
+    setNormalizationSnapshot(null);
+    if (state.content.trim()) {
+      setImportPreview({ content, download });
+      setReviewOpen(true);
+    } else {
+      applyImport(content, download);
+    }
+  };
+  const keepOriginal = () => {
+    // Never roll back typing that happened after Apply.
+    if (normalizationSnapshot !== null && state.content === normalization?.proposed) {
+      handleContentChange(normalizationSnapshot);
+    }
+    setNormalizationOpen(false);
+    setNormalizationSnapshot(null);
+    setImportPreview(null);
+    closeReview();
+  };
+
   const save = async () => {
     if (savingRef.current || !isOwner || (songId && !song)) return;
     setSaveError(false);
@@ -167,8 +200,10 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
     setSaving(true);
     try {
       if (song) {
-        if (replacementPending && song.content !== finalContent) {
+        if (replacementPending && backupFor.current !== song.id && song.content !== finalContent) {
           await apiCall('POST', `/api/songs/${song.id}/version`, { content: song.content });
+          // Retry only the PUT after the server has acknowledged the version.
+          backupFor.current = song.id;
         }
         await apiCall('PUT', `/api/songs/${song.id}`, {
           content: finalContent,
@@ -258,7 +293,7 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
   return (
     <div ref={root} className="studio-page studio-editor sig-chart-studio" data-mode={editorTab} onKeyDown={(e) => {
       if (!syntaxOpen && !ocrOpen && !searchOpen && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault(); if (isOwner && !saving) void save();
+        e.preventDefault(); if (!saving) void (isOwner ? save() : saveAsVersion());
       }
     }}>
       <header className="studio-author-head">
@@ -272,11 +307,13 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
         </div>
         <div className="studio-author-save">
           <span role="status" data-dirty={isDirty}>{saving ? 'Saving…' : saveError ? 'Save failed · draft kept' : isDirty ? 'Unsaved changes' : song ? 'Saved' : 'New draft'}</span>
-          {isOwner && <button type="button" className="btn studio-save-button" disabled={saving || (!!songId && !song)} onClick={() => void save()}>{t('songEdit.save')}</button>}
-          {songId && song && <details className="studio-author-menu">
+          <button type="button" className="btn studio-save-button" disabled={saving || (!!songId && !song)} onClick={() => void (isOwner ? save() : saveAsVersion())}>
+            {isOwner ? t('songEdit.save') : isAdmin ? 'Save as My Version' : 'Save as Private Version'}
+          </button>
+          {songId && song && isOwner && <details className="studio-author-menu">
             <summary aria-label="More chart actions">•••</summary>
             <div className="studio-author-menu-items">
-              <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => void saveAsVersion()}>{isAdmin && isOwner ? 'Save as New Version' : isAdmin ? 'Save as My Version' : 'Save as Private Version'}</button>
+              <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => void saveAsVersion()}>{isAdmin ? 'Save as New Version' : 'Save as Private Version'}</button>
               {isOwner && (isAdmin || song.visibility === 'private') && <button type="button" className="btn btn-danger" disabled={saving} onClick={() => void deleteSong()}>{t('songEdit.deleteSong')}</button>}
             </div>
           </details>}
@@ -395,7 +432,7 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
             )}
             <div className="chart-review-actions">
               <button className="btn btn-sm" onClick={() => { setNormalizationSnapshot(state.content); setNormalizationOpen(true); }} disabled={!normalization.changes.length}>Propose normalization{normalization.changes.length ? ` (${normalization.changes.length})` : ''}</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setNormalizationOpen(false); setNormalizationSnapshot(null); closeReview(); }}>Keep original</button>
+              <button className="btn btn-ghost btn-sm" onClick={keepOriginal}>Keep original</button>
               <button className="btn btn-sm" onClick={closeReview}>Continue editing</button>
             </div>
             {normalizationOpen && (
@@ -419,10 +456,10 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
                 <p className="muted-text">Compare the imported source before applying it. Your current draft remains unchanged.</p>
                 <div className="studio-author-compare">
                   <div><strong>Current draft</strong><pre aria-label="Current draft">{state.content}</pre></div>
-                  <div><strong>Imported draft</strong><pre aria-label="Imported draft">{importPreview}</pre></div>
+                  <div><strong>Imported draft</strong><pre aria-label="Imported draft">{importPreview.content}</pre></div>
                 </div>
                 <div className="chart-review-actions">
-                  <button className="btn btn-sm" onClick={() => { handleContentChange(importPreview); setImportPreview(null); closeReview(); }}>Apply import to draft</button>
+                  <button className="btn btn-sm" onClick={() => { applyImport(importPreview.content, importPreview.download); closeReview(); }}>Apply import to draft</button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setImportPreview(null)}>Discard import</button>
                 </div>
               </div>
@@ -485,15 +522,8 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
             // to tell us via a separate button.
             if (method === 'worship-together-text') {
               c = updateDirective(c, 'x_source', 'Worship Together download');
-              if (!songId) setVisibility('private');
-              else setReplacementPending(true);
             }
-            if (songId && state.content.trim()) {
-              setImportPreview(c);
-              setReviewOpen(true);
-            } else {
-              setInitialContent(c);
-            }
+            stageImport(c, method === 'worship-together-text');
           }}
           onClose={() => setOcrOpen(false)}
         />
@@ -507,7 +537,7 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
         <button type="button" className="btn" autoFocus onClick={() => setSyntaxOpen(false)}>Close help</button>
       </dialog>}
       {isAdmin && searchOpen && (
-        <SongSearchModal keepSessionOnUnauthorized onImport={(content) => setInitialContent(content)} onClose={() => setSearchOpen(false)} />
+        <SongSearchModal keepSessionOnUnauthorized onImport={(content) => stageImport(content)} onClose={() => setSearchOpen(false)} />
       )}
     </div>
   );
