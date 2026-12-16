@@ -22,7 +22,6 @@ const shippedScripts = [
   'render_pdf_pages.py',
   'backup-db.js',
   'verify-db-backup.js',
-  'seed-data.mjs',
 ];
 
 for (const script of shippedScripts) {

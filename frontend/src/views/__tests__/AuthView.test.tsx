@@ -24,6 +24,14 @@ describe('AuthView entry experience', () => {
     });
   });
 
+  it('never preloads sample credentials from configuration', async () => {
+    mocks.api.mockResolvedValueOnce({ demoMode: true, invitesEnabled: true });
+    const { container } = render(<AuthView navigate={vi.fn()} />);
+    await screen.findByText(/invite/i, { selector: 'button' });
+    expect(container.querySelector('input[autocomplete="username"]')).toHaveValue('');
+    expect(container.querySelector('input[type="password"]')).toHaveValue('');
+  });
+
   it('presents the brand panel and an accessible sign-in form', async () => {
     render(<AuthView navigate={vi.fn()} />);
 

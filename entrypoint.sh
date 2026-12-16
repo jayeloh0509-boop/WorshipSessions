@@ -15,11 +15,10 @@ DATA_GID=$(stat -c '%g' "$DATA_DIR")
 
 echo "WorshipSessions: data dir owned by UID=$DATA_UID GID=$DATA_GID"
 
-# ── Seed demo data (if requested) ───────────────────────────────────────
-if [ "$DEMO_MODE" = "true" ] && [ ! -f "$DATA_DIR/worshipsessions.db" ]; then
-  echo "Demo mode: seeding database..."
-  node scripts/seed-data.mjs
-  echo "Demo mode: seeding complete"
+# Production images never bootstrap a sample account.
+if [ "${DEMO_MODE:-false}" = "true" ]; then
+  echo 'Demo mode requires an isolated development environment.' >&2
+  exit 1
 fi
 
 # ── Drop privileges and exec Node ───────────────────────────────────────

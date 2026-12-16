@@ -9,7 +9,6 @@ COPY package.json package-lock.json /app/
 COPY server.js /app/server.js
 COPY lib/ /app/lib/
 COPY routes/ /app/routes/
-COPY scripts/seed-data.mjs /app/scripts/seed-data.mjs
 COPY scripts/extract_pdf_text.py scripts/render_pdf_pages.py /app/scripts/
 COPY scripts/backup-db.js scripts/verify-db-backup.js /app/scripts/
 ARG WS_SOURCE_REVISION=unknown
@@ -44,7 +43,6 @@ COPY lib/ ./lib/
 COPY routes/ ./routes/
 COPY --from=frontend /app/public ./public
 COPY public/locales ./public/locales
-COPY scripts/seed-data.mjs ./scripts/seed-data.mjs
 COPY scripts/extract_pdf_text.py scripts/render_pdf_pages.py ./scripts/
 COPY scripts/backup-db.js scripts/verify-db-backup.js ./scripts/
 COPY entrypoint.sh ./

@@ -5,8 +5,8 @@ export function Toast() {
   const className = ['show', type].filter(Boolean).join(' ');
 
   return (
-    <div id="toast" className={visible ? className : ''}>
-      {message}
+    <div id="toast" role="status" aria-atomic="true" className={visible ? className : ''}>
+      {visible ? message : ''}
     </div>
   );
 }

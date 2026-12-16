@@ -106,7 +106,7 @@ export function EditorPreview({ content, debounceMs = 300, forceRender, outputId
         }}><option value="dark">Dark</option><option value="paper">Paper</option></select></label>}
       </div>
       {currentKey && <KeyPicker currentKey={studio ? previewKey : currentKey} onPickKey={handlePickKey} visible={keyPickerVisible} />}
-      {studio ? <div className="chart-reading-surface"><ChordSheet html={html} outputId={outputId} tone={tone} /></div> : <ChordSheet html={html} outputId={outputId} />}
+      {studio ? <div className="chart-reading-surface" role="region" aria-label="Chart preview scroll area" tabIndex={0}><ChordSheet html={html} outputId={outputId} tone={tone} /></div> : <ChordSheet html={html} outputId={outputId} />}
     </div>
   );
 }

@@ -33,13 +33,7 @@ export function AuthView({ navigate, successView = 'browse' }: AuthViewProps) {
 
   useEffect(() => {
     api<AuthConfig>('GET', '/api/auth/config')
-      .then((cfg) => {
-        setConfig(cfg);
-        if (cfg.demoMode) {
-          setUsername('demo');
-          setPassword('demopass123');
-        }
-      })
+      .then(setConfig)
       .catch(() => {});
   }, []);
 

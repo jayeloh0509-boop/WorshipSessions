@@ -3,21 +3,21 @@ import { getAuthSuccessView, getSongLibraryPreviewVariant, parseHash } from '../
 
 describe('Song Library preview route gate', () => {
   it('keeps both variants available in development', () => {
-    expect(getSongLibraryPreviewVariant('?preview=song-library', true, false)).toBe('clean');
-    expect(getSongLibraryPreviewVariant('?preview=song-library-premium', true, false)).toBe('premium');
+    expect(getSongLibraryPreviewVariant('?preview=song-library', true)).toBe('clean');
+    expect(getSongLibraryPreviewVariant('?preview=song-library-premium', true)).toBe('premium');
   });
 
-  it('requires an explicit build-time opt-in for production previews', () => {
-    expect(getSongLibraryPreviewVariant('?preview=song-library-premium', false, false)).toBeNull();
-    expect(getSongLibraryPreviewVariant('?preview=song-library-premium', false, true)).toBe('premium');
+  it('rejects development layouts in production', () => {
+    expect(getSongLibraryPreviewVariant('?preview=song-library-premium', false)).toBeNull();
+    expect(getSongLibraryPreviewVariant('?preview=song-library', false)).toBeNull();
   });
 
   it('ignores unknown preview query values', () => {
-    expect(getSongLibraryPreviewVariant('?preview=unknown', true, false)).toBeNull();
+    expect(getSongLibraryPreviewVariant('?preview=unknown', true)).toBeNull();
   });
 
   it('returns to the requested library view after authentication', () => {
-    const premiumVariant = getSongLibraryPreviewVariant('?preview=song-library-premium', false, true);
+    const premiumVariant = getSongLibraryPreviewVariant('?preview=song-library-premium', true);
     expect(getAuthSuccessView(premiumVariant)).toBe('my-songs');
     expect(getAuthSuccessView(null)).toBe('browse');
     expect(getAuthSuccessView(null, 'my-songs')).toBe('my-songs');

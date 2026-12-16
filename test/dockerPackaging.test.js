@@ -15,12 +15,14 @@ test('final image installs its own Python, binary PyMuPDF and Poppler', () => {
   assert.match(runtime, /ENV WORSHIPSESSIONS_PYTHON="\/opt\/pdf-runtime\/bin\/python"/);
   assert.match(runtime, /ENV PATH="\/opt\/pdf-runtime\/bin:\$\{PATH\}"/);
   assert.match(runtime, /COPY scripts\/extract_pdf_text\.py scripts\/render_pdf_pages\.py \.\/scripts\//);
-  assert.match(runtime, /COPY scripts\/seed-data\.mjs/);
+  assert.doesNotMatch(dockerfile, /seed-data\.mjs/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'entrypoint.sh'), 'utf8'), /seed-data\.mjs/);
 });
 
 test('normal Docker build context admits required scripts and excludes local dependencies and env files', () => {
   const ignore = fs.readFileSync(path.join(root, '.dockerignore'), 'utf8').split(/\r?\n/);
-  for (const name of ['seed-data.mjs', 'extract_pdf_text.py', 'render_pdf_pages.py'])
+  assert.ok(!ignore.includes('!scripts/seed-data.mjs'));
+  for (const name of ['extract_pdf_text.py', 'render_pdf_pages.py'])
     assert.ok(ignore.includes(`!scripts/${name}`));
   for (const pattern of ['scripts/*', '**/node_modules/', '**/.env', '**/.env.*']) assert.ok(ignore.includes(pattern));
 });

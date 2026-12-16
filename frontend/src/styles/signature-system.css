@@ -292,7 +292,8 @@ button.sig-button:focus-visible,
   border-radius: var(--sig-radius-row);
 }
 
-#toast.error {
+:root #toast.error,
+:root .capo-tier-high {
   color: var(--sig-danger);
   border-color: var(--sig-danger);
 }
@@ -302,6 +303,11 @@ button.sig-button:focus-visible,
   background: var(--sig-wash);
   border-color: var(--sig-line);
   border-radius: var(--sig-radius-row);
+}
+
+.chart-reading-surface[tabindex]:focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: -3px;
 }
 
 /* -- Motion and reduced motion -------------------------------------------- */
@@ -323,4 +329,34 @@ button.sig-button:focus-visible,
   #toast {
     transition: none;
   }
+}
+
+/* Keep supporting pages on the same D2 controls as the working surfaces. */
+:is(.studio-about, .song-requests-page, .studio-admin) a:not(.btn) {
+  color: var(--sig-accent);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+:is(.studio-about, .song-requests-page, .studio-admin) .btn:not(.btn-danger) {
+  min-height: 44px;
+  border-radius: var(--sig-radius-control);
+  transition: background-color var(--sig-duration) var(--sig-ease);
+}
+:is(.song-requests-page, .studio-admin) .btn:not(.btn-ghost, .btn-danger, :disabled) {
+  background: var(--sig-accent);
+  color: var(--sig-accent-ink);
+  border-color: transparent;
+}
+:is(.studio-admin .stat-card, .studio-about .about-section) {
+  background: var(--sig-desk);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-radius-row);
+  padding: clamp(12px, 2vw, 20px);
+}
+:is(.studio-about, .song-requests-page, .studio-admin) .btn:enabled:active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+:is(.studio-about, .song-requests-page, .studio-admin) :is(a, button):focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: 2px;
 }

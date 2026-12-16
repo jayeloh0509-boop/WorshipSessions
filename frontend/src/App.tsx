@@ -98,12 +98,8 @@ export function parseHash(): Route {
   return { view: 'browse', params: {} };
 }
 
-export function getSongLibraryPreviewVariant(
-  search: string,
-  development: boolean,
-  enabledInProduction: boolean,
-): 'clean' | 'premium' | null {
-  if (!development && !enabledInProduction) return null;
+export function getSongLibraryPreviewVariant(search: string, development: boolean): 'clean' | 'premium' | null {
+  if (!development) return null;
   const requestedPreview = new URLSearchParams(search).get('preview');
   if (requestedPreview === 'song-library-premium') return 'premium';
   if (requestedPreview === 'song-library') return 'clean';
@@ -122,11 +118,7 @@ export function App() {
   const reducedMotion = useReducedMotion();
   const { user, isAdmin } = useAuth();
   const { setDemoMode } = useDemo();
-  const songLibraryPreviewVariant = getSongLibraryPreviewVariant(
-    window.location.search,
-    import.meta.env.DEV,
-    import.meta.env.VITE_ENABLE_SONG_LIBRARY_PREVIEW === 'true',
-  );
+  const songLibraryPreviewVariant = getSongLibraryPreviewVariant(window.location.search, import.meta.env.DEV);
   const isSongLibraryPreview = songLibraryPreviewVariant !== null;
   const [route, setRoute] = useState<Route>(() =>
     isSongLibraryPreview ? { view: 'my-songs', params: {} } : parseHash(),
@@ -197,53 +189,59 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [isSongLibraryPreview]);
 
-  const navigate = useCallback((view: string, params: Record<string, string> = {}) => {
-    if (editorLeaveGuard.current && !editorLeaveGuard.current()) return;
-    // A programmatic transition is already approved; its hashchange must not prompt again.
-    editorLeaveGuard.current = null;
-    const currentSearch = new URLSearchParams(location.search);
-    const requestedPreview = currentSearch.get('preview');
-    if (requestedPreview === 'song-library' || requestedPreview === 'song-library-premium') {
-      currentSearch.delete('preview');
-      const query = currentSearch.toString();
-      history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
-    }
+  const navigate = useCallback(
+    (view: string, params: Record<string, string> = {}) => {
+      if (editorLeaveGuard.current && !editorLeaveGuard.current()) return;
+      // A programmatic transition is already approved; its hashchange must not prompt again.
+      editorLeaveGuard.current = null;
+      const currentSearch = new URLSearchParams(location.search);
+      const requestedPreview = currentSearch.get('preview');
+      if (requestedPreview === 'song-library' || requestedPreview === 'song-library-premium') {
+        currentSearch.delete('preview');
+        const query = currentSearch.toString();
+        history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+      }
 
-    // Trigger animation
-    setAnimClass('');
-    requestAnimationFrame(() => {
-      setRoute({ view, params });
-      setAnimClass('view-enter');
-    });
+      // Trigger animation
+      setAnimClass('');
+      requestAnimationFrame(() => {
+        setRoute({ view, params });
+        setAnimClass('view-enter');
+      });
 
-    // Update hash for deep-linkable views
-    if (view === 'song-view' && params.id) location.hash = `#song/${params.id}`;
-    else if (view === 'tools') location.hash = '#tools';
-    else if (TOOL_HASHES[view]) location.hash = TOOL_HASHES[view];
-    else if (view === 'setlist-shared' && params.id) {
-      location.hash = `#setlist/${params.id}/shared`;
-    } else if (view === 'setlist-edit' && params.id) {
-      location.hash = `#setlist/${params.id}`;
-    } else if (view === 'setlist-play' && params.id) {
-      let h = `#setlist/${params.id}/play`;
-      if (params.index !== undefined) h += `/${params.index}`;
-      location.hash = h;
-    } else if (view === 'my-songs' || view === 'song-requests' || view === 'source') {
-      history.replaceState(null, '', `${location.pathname}${location.search}#${view}`);
-    } else if (
-      ['browse', 'setlists', 'admin', 'settings', 'auth', 'public-setlists'].includes(view)
-    ) {
-      // Use replaceState to clear hash without triggering hashchange (which would race with the rAF setRoute above)
-      history.replaceState(null, '', location.pathname + location.search);
-    }
-  }, [setAnimClass, setRoute]);
+      // Update hash for deep-linkable views
+      if (view === 'song-view' && params.id) location.hash = `#song/${params.id}`;
+      else if (view === 'tools') location.hash = '#tools';
+      else if (TOOL_HASHES[view]) location.hash = TOOL_HASHES[view];
+      else if (view === 'setlist-shared' && params.id) {
+        location.hash = `#setlist/${params.id}/shared`;
+      } else if (view === 'setlist-edit' && params.id) {
+        location.hash = `#setlist/${params.id}`;
+      } else if (view === 'setlist-play' && params.id) {
+        let h = `#setlist/${params.id}/play`;
+        if (params.index !== undefined) h += `/${params.index}`;
+        location.hash = h;
+      } else if (view === 'my-songs' || view === 'song-requests' || view === 'source') {
+        history.replaceState(null, '', `${location.pathname}${location.search}#${view}`);
+      } else if (['browse', 'setlists', 'admin', 'settings', 'auth', 'public-setlists'].includes(view)) {
+        // Use replaceState to clear hash without triggering hashchange (which would race with the rAF setRoute above)
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    },
+    [setAnimClass, setRoute],
+  );
 
   if (!user) {
     return (
       <>
         <main id="app">
-          {route.view === 'source' ? <SourceView navigate={navigate} /> : (
-            <AuthView navigate={route.view === 'setlist-shared' ? () => navigate(route.view, route.params) : navigate} successView={authSuccessView} />
+          {route.view === 'source' ? (
+            <SourceView navigate={navigate} />
+          ) : (
+            <AuthView
+              navigate={route.view === 'setlist-shared' ? () => navigate(route.view, route.params) : navigate}
+              successView={authSuccessView}
+            />
           )}
         </main>
         <Toast />
@@ -275,7 +273,14 @@ export function App() {
         );
       case 'song-edit':
         if (!params.id && !isAdmin) return <SongRequestsView navigate={navigate} />;
-        return <SongEditView key={params.id || 'new'} songId={params.id ? parseInt(params.id) : undefined} navigate={navigate} registerLeaveGuard={registerEditorLeaveGuard} />;
+        return (
+          <SongEditView
+            key={params.id || 'new'}
+            songId={params.id ? parseInt(params.id) : undefined}
+            navigate={navigate}
+            registerLeaveGuard={registerEditorLeaveGuard}
+          />
+        );
       case 'song-requests':
         return <SongRequestsView key={user.id} navigate={navigate} />;
       case 'correction':
@@ -291,7 +296,14 @@ export function App() {
       case 'public-setlists':
         return <PublicSetlistsView navigate={navigate} />;
       case 'setlist-shared':
-        return <SharedSetlistView key={params.id} setlistId={params.id} onBack={() => navigate('public-setlists')} onOpenPlayer={(index) => navigate('setlist-play', { id: params.id, index: String(index) })} />;
+        return (
+          <SharedSetlistView
+            key={params.id}
+            setlistId={params.id}
+            onBack={() => navigate('public-setlists')}
+            onOpenPlayer={(index) => navigate('setlist-play', { id: params.id, index: String(index) })}
+          />
+        );
       case 'setlist-edit':
         return params.id ? (
           <SetlistEditView
@@ -360,9 +372,20 @@ export function App() {
 
   return (
     <>
-      <a className="studio-skip-link" href="#app" onClick={(event) => { event.preventDefault(); document.getElementById('app')?.focus(); }}>Skip to content</a>
+      <a
+        className="studio-skip-link"
+        href="#app"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('app')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <DemoBanner />
-      {route.view !== 'setlist-play' && <Nav view={route.view} navigate={navigate} canSignOut={() => editorLeaveGuard.current?.() ?? true} />}
+      {route.view !== 'setlist-play' && (
+        <Nav view={route.view} navigate={navigate} canSignOut={() => editorLeaveGuard.current?.() ?? true} />
+      )}
       <motion.main
         key={`${route.view}:${route.params.id ?? ''}`}
         id="app"
@@ -378,7 +401,9 @@ export function App() {
             : { opacity: 0, y: 8 }
         }
         animate={route.view === 'song-view' ? { opacity: 1 } : { opacity: 1, y: 0 }}
-        transition={reducedMotion || route.view === 'setlist-play' ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
+        transition={
+          reducedMotion || route.view === 'setlist-play' ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }
+        }
       >
         {renderView()}
       </motion.main>

@@ -151,7 +151,7 @@ export function SharedSetlistView({ setlistId, onBack, onOpenPlayer }: {
                       </details>
                       {onOpenPlayer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenPlayer(index)}>Open full player</button>}
                     </div>
-                    <div className={`chart-reading-surface shared-setlist-chart${lyricsOnly ? ' shared-setlist-lyrics-only' : ''}`}>
+                    <div tabIndex={0} role="region" aria-label="Shared chart" className={`chart-reading-surface shared-setlist-chart${lyricsOnly ? ' shared-setlist-lyrics-only' : ''}`}>
                       <ChordSheet html={html} fontSize={fontSize} lyricsOnly={lyricsOnly} tone={tone} outputId="shared-setlist-chart" />
                     </div>
                   </>

@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   js.configs.recommended,
+  { files: ['public/theme-init.js'], languageOptions: { globals: { localStorage: 'readonly', document: 'readonly' } } },
   ...tseslint.configs.recommended,
   {
     plugins: {

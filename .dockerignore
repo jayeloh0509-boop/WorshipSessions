@@ -10,7 +10,6 @@ data/
 *.md
 test/
 scripts/*
-!scripts/seed-data.mjs
 !scripts/extract_pdf_text.py
 !scripts/render_pdf_pages.py
 !scripts/backup-db.js
