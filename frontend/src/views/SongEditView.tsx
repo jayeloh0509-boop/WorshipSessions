@@ -532,7 +532,7 @@ export function SongEditView({ songId, navigate, registerLeaveGuard }: SongEditV
       {syntaxOpen && <dialog ref={syntax} className="studio-author-overlay" aria-labelledby={syntaxId} onCancel={(e) => { e.preventDefault(); setSyntaxOpen(false); }}>
         <h2 id={syntaxId}>ChordPro syntax</h2>
         <p>Put metadata at the top and a bracketed chord just before the word or syllable it belongs to.</p>
-        <pre>{'{title: Harbour Lantern}\n{key: Eb}\n\nVerse 1\n[Eb]Before the [Bb/D]harbour wakes\n\nIntro\n| [Ebadd9] / / / | [Bb/D] / [Cm7] / |\n\nRepeat Verse 1 x2'}</pre>
+        <pre>{'{title: Song title}\n{key: Eb}\n\nVerse 1\n[Eb]First phrase [Bb/D]next phrase\n\nIntro\n| [Ebadd9] / / / | [Bb/D] / [Cm7] / |\n\nRepeat Verse 1 x2'}</pre>
         <p>Use plain section headings. The editor also accepts pasted chords-over-lyrics and compact bar groups.</p>
         <button type="button" className="btn" autoFocus onClick={() => setSyntaxOpen(false)}>Close help</button>
       </dialog>}

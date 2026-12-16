@@ -9,6 +9,9 @@ const { createBuildIdentity } = require('../lib/buildIdentity.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig(({ command }) => {
+  if (command === 'build' && env.NODE_ENV && env.NODE_ENV !== 'production') {
+    throw new Error('Build requires NODE_ENV=production. Do not ship development React transforms.');
+  }
   const identity = command === 'build' ? createBuildIdentity(root) : null;
   const apiProxyTarget = env.WS_API_PROXY_TARGET || 'http://localhost:3100';
   return {
